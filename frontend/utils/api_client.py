@@ -151,8 +151,10 @@ class LegalEaseAPIClient:
     def get_me(self) -> dict[str, Any]:
         return self._request("GET", "/api/auth/me").json()
 
-    def health(self) -> dict[str, Any]:
-        return self._request("GET", "/health", timeout=5.0).json()
+    def health(self, verify_llm: bool = False) -> dict[str, Any]:
+        params = {"verify_llm": "true"} if verify_llm else None
+        timeout = 15.0 if verify_llm else 5.0
+        return self._request("GET", "/health", params=params, timeout=timeout).json()
 
     def upload_document(
         self, filename: str, content: bytes, content_type: str = "application/octet-stream"

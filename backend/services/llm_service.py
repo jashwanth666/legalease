@@ -1,4 +1,4 @@
-"""LLM integration service wrapping Google Gemini via LangChain with safe fallbacks."""
+"""LLM integration service wrapping Groq and Google Gemini via LangChain with safe fallbacks."""
 
 import logging
 from typing import TypeVar
@@ -12,31 +12,59 @@ from backend.config import get_settings
 logger = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
 
+# In-memory connectivity status per provider ("connected", "unavailable")
+_PROVIDER_CONNECTIVITY: dict[str, tuple[str, str | None]] = {}
 
-def classify_llm_exception(exc: BaseException) -> tuple[str, str]:
-    """Map an LLM exception into an explicit status label and safe diagnostic reason."""
+
+def record_provider_connectivity(provider: str, status: str, detail: str | None = None) -> None:
+    """Record latest verified connectivity state for an LLM provider."""
+    _PROVIDER_CONNECTIVITY[provider.lower()] = (status, detail)
+
+
+def get_provider_connectivity(provider: str) -> tuple[str, str | None] | None:
+    """Return latest verified connectivity state (status, detail) for a provider, if any."""
+    return _PROVIDER_CONNECTIVITY.get(provider.lower())
+
+
+def reset_provider_connectivity() -> None:
+    """Clear cached provider connectivity states (primarily for tests)."""
+    _PROVIDER_CONNECTIVITY.clear()
+
+
+def _format_provider_name(provider: str | None) -> str:
+    norm = (provider or "LLM").strip().lower()
+    if norm == "groq":
+        return "Groq"
+    if norm == "gemini":
+        return "Gemini"
+    return "LLM"
+
+
+def classify_llm_exception(exc: BaseException, provider: str = "LLM") -> tuple[str, str]:
+    """Map an LLM exception into an explicit status label and provider-aware safe diagnostic reason."""
     if isinstance(exc, LLMUnavailableError):
         return exc.status_label, exc.reason
     if isinstance(exc, LLMInvocationError):
         return exc.status_label, exc.reason
 
+    label = _format_provider_name(provider)
     msg = str(exc).lower()
     exc_name = type(exc).__name__.lower()
 
     if any(tok in msg for tok in ("api_key_invalid", "invalid api key", "api key not valid", "401", "unauthenticated", "permissiondenied", "permission_denied", "403")):
-        return "invalid_credentials", "Gemini API credentials were rejected or lack permission."
+        return "invalid_credentials", f"{label} API credentials were rejected or lack permission."
     if any(tok in msg or tok in exc_name for tok in ("ratelimit", "rate_limit", "resourceexhausted", "resource_exhausted", "quota", "429")):
-        return "rate_limited", "Gemini API rate limit or quota exceeded."
-    if any(tok in msg for tok in ("notfound", "not_found", "404", "model is not found", "invalidargument", "invalid_argument")):
-        return "model_error", "Configured Gemini model is invalid or unavailable."
+        return "rate_limited", f"{label} API rate limit or quota exceeded."
+    if any(tok in msg for tok in ("notfound", "not_found", "404", "model is not found", "model_not_found", "does not exist", "invalidargument", "invalid_argument")):
+        return "model_error", f"Configured {label} model is invalid or unavailable."
     if any(tok in exc_name or tok in msg for tok in ("validationerror", "outputparserexception", "jsondecodeerror", "malformed", "none was returned")):
-        return "malformed_output", "Gemini returned malformed or invalid structured output."
+        return "malformed_output", f"{label} returned malformed or invalid structured output."
     if isinstance(exc, (TimeoutError, ConnectionError, OSError)) or any(
         tok in exc_name or tok in msg
         for tok in ("connect", "timeout", "remoteprotocol", "unavailable", "503", "502", "504")
     ):
-        return "transient_error", "Temporary network or timeout error reaching Gemini API."
-    return "unknown_error", f"Gemini request failed ({type(exc).__name__})."
+        return "transient_error", f"Temporary network or timeout error reaching {label} API."
+    return "unknown_error", f"{label} request failed ({type(exc).__name__})."
 
 
 def _is_transient_error(exc: BaseException) -> bool:
@@ -47,16 +75,16 @@ def _is_transient_error(exc: BaseException) -> bool:
 
 
 class LLMUnavailableError(Exception):
-    """Raised when Gemini credentials are missing or the LLM client cannot be initialized."""
+    """Raised when LLM credentials are missing or the LLM client cannot be initialized."""
 
-    def __init__(self, reason: str = "Gemini API key is not configured.", status_label: str = "missing_key") -> None:
+    def __init__(self, reason: str = "LLM API key is not configured.", status_label: str = "missing_key") -> None:
         super().__init__(reason)
         self.reason = reason
         self.status_label = status_label
 
 
 class LLMInvocationError(Exception):
-    """Raised when Gemini invocation fails with a categorized diagnostic status."""
+    """Raised when an LLM invocation fails with a categorized diagnostic status."""
 
     def __init__(self, status_label: str, reason: str) -> None:
         super().__init__(reason)
@@ -152,20 +180,23 @@ class LLMService:
             if result is None:
                 raise LLMInvocationError(
                     "malformed_output",
-                    "Gemini returned an empty structured response.",
+                    f"{_format_provider_name(self.provider)} returned an empty structured response.",
                 )
             validated = result if isinstance(result, schema) else schema.model_validate(result)
             self.last_status = "ok"
             self.last_error_reason = None
+            record_provider_connectivity(self.provider, "connected")
             return validated
         except (LLMUnavailableError, LLMInvocationError) as exc:
             self.last_status = exc.status_label
             self.last_error_reason = exc.reason
+            record_provider_connectivity(self.provider, "unavailable", exc.reason)
             raise
         except Exception as exc:
-            status_label, reason = classify_llm_exception(exc)
+            status_label, reason = classify_llm_exception(exc, provider=self.provider)
             self.last_status = status_label
             self.last_error_reason = reason
+            record_provider_connectivity(self.provider, "unavailable", reason)
             raise LLMInvocationError(status_label, reason) from exc
 
 
@@ -205,15 +236,18 @@ class LLMService:
                 text_out = str(content).strip()
             self.last_status = "ok"
             self.last_error_reason = None
+            record_provider_connectivity(self.provider, "connected")
             return text_out
         except (LLMUnavailableError, LLMInvocationError) as exc:
             self.last_status = exc.status_label
             self.last_error_reason = exc.reason
+            record_provider_connectivity(self.provider, "unavailable", exc.reason)
             raise
         except Exception as exc:
-            status_label, reason = classify_llm_exception(exc)
+            status_label, reason = classify_llm_exception(exc, provider=self.provider)
             self.last_status = status_label
             self.last_error_reason = reason
+            record_provider_connectivity(self.provider, "unavailable", reason)
             raise LLMInvocationError(status_label, reason) from exc
 
     @retry(
@@ -243,20 +277,23 @@ class LLMService:
             if result is None:
                 raise LLMInvocationError(
                     "malformed_output",
-                    "Gemini returned an empty structured response.",
+                    f"{_format_provider_name(self.provider)} returned an empty structured response.",
                 )
             validated = result if isinstance(result, schema) else schema.model_validate(result)
             self.last_status = "ok"
             self.last_error_reason = None
+            record_provider_connectivity(self.provider, "connected")
             return validated
         except (LLMUnavailableError, LLMInvocationError) as exc:
             self.last_status = exc.status_label
             self.last_error_reason = exc.reason
+            record_provider_connectivity(self.provider, "unavailable", exc.reason)
             raise
         except Exception as exc:
-            status_label, reason = classify_llm_exception(exc)
+            status_label, reason = classify_llm_exception(exc, provider=self.provider)
             self.last_status = status_label
             self.last_error_reason = reason
+            record_provider_connectivity(self.provider, "unavailable", reason)
             raise LLMInvocationError(status_label, reason) from exc
 
     @retry(
@@ -293,16 +330,32 @@ class LLMService:
                 text_out = str(content).strip()
             self.last_status = "ok"
             self.last_error_reason = None
+            record_provider_connectivity(self.provider, "connected")
             return text_out
         except (LLMUnavailableError, LLMInvocationError) as exc:
             self.last_status = exc.status_label
             self.last_error_reason = exc.reason
+            record_provider_connectivity(self.provider, "unavailable", exc.reason)
             raise
         except Exception as exc:
-            status_label, reason = classify_llm_exception(exc)
+            status_label, reason = classify_llm_exception(exc, provider=self.provider)
             self.last_status = status_label
             self.last_error_reason = reason
+            record_provider_connectivity(self.provider, "unavailable", reason)
             raise LLMInvocationError(status_label, reason) from exc
 
 
 
+    def verify_connectivity(self) -> tuple[str, str | None]:
+        """Run a lightweight live probe to distinguish Configured, Connected, and Unavailable."""
+        if not self.is_available:
+            return "not_configured", "No LLM API key is configured."
+        try:
+            self.invoke_text("Reply with OK.", "OK", temperature=0.0)
+            return "connected", None
+        except (LLMUnavailableError, LLMInvocationError) as exc:
+            return "unavailable", exc.reason
+        except Exception as exc:
+            _, reason = classify_llm_exception(exc, provider=self.provider)
+            record_provider_connectivity(self.provider, "unavailable", reason)
+            return "unavailable", reason

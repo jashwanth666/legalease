@@ -33,6 +33,66 @@ if health is None:
     st.error("Backend offline. Please start or connect to the LegalEase API server.")
     st.stop()
 
+# ── Document Selector + Delete ────────────────────────────────────────────────
+if docs:
+    # Build label → doc_id mapping
+    def _doc_label(d: dict) -> str:
+        status = d.get("processing_status", "uploaded")
+        score = d.get("overall_risk_score")
+        score_str = f" · {int(score)}/100" if score is not None else ""
+        return f"{d['filename']}  ({status}{score_str})"
+
+    doc_map: dict[str, str] = {_doc_label(d): d["document_id"] for d in docs}
+    labels = list(doc_map.keys())
+
+    # Find the index matching the currently-selected document
+    current_label = next(
+        (lbl for lbl, did in doc_map.items() if did == selected_id),
+        labels[0],
+    )
+    current_index = labels.index(current_label)
+
+    sel_col, del_col = st.columns([5, 1])
+    with sel_col:
+        chosen_label = st.selectbox(
+            "Select Contract to Analyse",
+            options=labels,
+            index=current_index,
+            key="da_doc_selector",
+            label_visibility="collapsed",
+            help="Choose a contract from your vault",
+        )
+    with del_col:
+        delete_clicked = st.button(
+            "🗑️ Delete",
+            key="da_delete_btn",
+            type="secondary",
+            use_container_width=True,
+            help="Permanently delete this contract from the vault",
+        )
+
+    chosen_id = doc_map[chosen_label]
+
+    # Selector changed → update session state and rerun
+    if chosen_id != selected_id:
+        st.session_state["selected_document_id"] = chosen_id
+        st.session_state.pop("sidebar_active_contract", None)
+        st.rerun()
+
+    selected_id = chosen_id  # keep local var in sync
+
+    # Delete flow
+    if delete_clicked:
+        try:
+            client.delete_document(selected_id)
+            st.success(f"Contract **{chosen_label}** deleted successfully.")
+            st.session_state.pop("selected_document_id", None)
+            st.session_state.pop("sidebar_active_contract", None)
+            st.rerun()
+        except APIError as exc:
+            st.error(exc.message)
+# ── End Document Selector ─────────────────────────────────────────────────────
+
 if not selected_id:
     st.markdown(
         _clean_html(
@@ -187,15 +247,6 @@ with tab_summary:
     if proc_status == "analyzed":
         try:
             analysis = client.get_analysis(selected_id)
-            mode = analysis.get("analysis_mode", "deterministic_fallback")
-            gemini_status = analysis.get("gemini_status", "missing_key")
-
-            if analysis.get("fallback_used"):
-                st.warning(
-                    f"⚠️ Screening conducted via `{mode}` (Gemini status: `{gemini_status}`). "
-                    f"Reason: {analysis.get('fallback_reason') or 'API unavailable'}. "
-                    "Deterministic findings are pattern-based and distinct from generative Gemini advice."
-                )
 
             # Grounded Evidence Verification Summary Banner
             v_sum = analysis.get("verification_summary") or {}

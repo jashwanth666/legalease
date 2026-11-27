@@ -92,35 +92,64 @@ with tab_ai:
     groq_on = health.get("groq_configured", False) if health else False
     gemini_on = health.get("gemini_configured", False) if health else False
     active_llm = (health.get("llm_model") or "Deterministic Fallback") if health else "Backend Offline"
+    llm_status = (health.get("llm_status") or ("configured" if (groq_on or gemini_on) else "not_configured")) if health else "unavailable"
+    llm_detail = health.get("llm_status_detail") if health else "Cannot reach backend server."
 
-    if groq_on:
+    if st.button("🔌 Verify Live Provider Connectivity", key="verify_llm_conn_btn"):
+        with st.spinner("Probing configured LLM provider..."):
+            try:
+                verified_health = client.health(verify_llm=True)
+                llm_status = verified_health.get("llm_status", llm_status)
+                llm_detail = verified_health.get("llm_status_detail")
+                active_llm = verified_health.get("llm_model", active_llm)
+            except APIError as exc:
+                llm_status = "unavailable"
+                llm_detail = exc.message
+
+    if llm_status == "connected":
         st.markdown(
             clean_html(
                 f"""
                 <div class="le-card" style="border-left:4px solid #16A36A;">
                     <div style="font-size:0.95rem; font-weight:700; color:#166534; margin-bottom:0.25rem;">
-                        ✓ {html.escape(active_llm)} Online
+                        ✓ {html.escape(active_llm)} — Connected (Verified)
                     </div>
                     <div style="font-size:0.84rem; color:#14532D;">
-                        The server has loaded a valid Groq API key. Structured JSON output, multi-turn contract classification,
-                        and generative risk assessments are routed through Groq with automatic transient rate-limit backoff.
+                        Live API connectivity verified. Structured JSON output, multi-turn contract classification,
+                        and generative risk assessments are active.
                     </div>
                 </div>
                 """
             ),
             unsafe_allow_html=True,
         )
-    elif gemini_on:
+    elif llm_status == "configured":
         st.markdown(
             clean_html(
                 f"""
-                <div class="le-card" style="border-left:4px solid #16A36A;">
-                    <div style="font-size:0.95rem; font-weight:700; color:#166534; margin-bottom:0.25rem;">
-                        ✓ Google Gemini ({html.escape(active_llm)}) Online
+                <div class="le-card" style="border-left:4px solid #356AE6;">
+                    <div style="font-size:0.95rem; font-weight:700; color:#1E40AF; margin-bottom:0.25rem;">
+                        ⚙️ {html.escape(active_llm)} — Configured (Connectivity Unverified)
                     </div>
-                    <div style="font-size:0.84rem; color:#14532D;">
-                        The server has loaded a valid Google Gemini API key. Structured JSON output, multi-turn contract classification,
-                        and generative risk assessments are enabled with automatic transient 429 rate-limit backoff.
+                    <div style="font-size:0.84rem; color:#1E3A8A;">
+                        API credentials are present on the server, but no live model request has been verified yet.
+                        Click <strong>Verify Live Provider Connectivity</strong> above to test real API access.
+                    </div>
+                </div>
+                """
+            ),
+            unsafe_allow_html=True,
+        )
+    elif llm_status == "unavailable":
+        st.markdown(
+            clean_html(
+                f"""
+                <div class="le-card" style="border-left:4px solid #DC4545;">
+                    <div style="font-size:0.95rem; font-weight:700; color:#991B1B; margin-bottom:0.25rem;">
+                        ✕ {html.escape(active_llm)} — Unavailable (Fallback Active)
+                    </div>
+                    <div style="font-size:0.84rem; color:#7F1D1D;">
+                        {html.escape(llm_detail or 'Provider API probe failed.')} LegalEase automatically falls back to deterministic screening heuristics.
                     </div>
                 </div>
                 """
@@ -133,7 +162,7 @@ with tab_ai:
                 """
                 <div class="le-card" style="border-left:4px solid #E69A32;">
                     <div style="font-size:0.95rem; font-weight:700; color:#92400E; margin-bottom:0.25rem;">
-                        ⚠️ Operating in Deterministic Screening Fallback Mode
+                        ⚠️ Operating in Deterministic Screening Fallback Mode (Not Configured)
                     </div>
                     <div style="font-size:0.84rem; color:#78350F;">
                         No active <code>GROQ_API_KEY</code> or <code>GEMINI_API_KEY</code> was detected in the backend <code>.env</code> file. LegalEase continues to operate using

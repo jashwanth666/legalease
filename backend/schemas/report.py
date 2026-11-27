@@ -12,7 +12,9 @@ class HealthResponse(BaseModel):
     gemini_configured: bool
     groq_configured: bool = False
     llm_model: str = "Deterministic Fallback"
-    max_upload_size_mb: int = 15
+    llm_status: str = "not_configured"
+    llm_status_detail: str | None = None
+    max_upload_size_mb: int = 30
     rate_limiter_backend: str = "inmemory"
     disclaimer: str
 

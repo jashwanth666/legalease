@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     groq_model: str = "qwen/qwen3.8-27b"
     embedding_model: str = "all-MiniLM-L6-v2"
 
-    max_upload_size_mb: int = 15
+    max_upload_size_mb: int = 30
     allowed_extensions: tuple[str, ...] = (".pdf", ".docx")
 
     api_host: str = "127.0.0.1"

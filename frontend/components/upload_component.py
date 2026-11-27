@@ -31,6 +31,23 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
     except APIError:
         pass
 
+    in_progress_docs: list[dict] = []
+    try:
+        in_progress_docs = [
+            d for d in client.list_documents()
+            if d.get("processing_status") in {"queued", "processing"}
+        ]
+    except APIError:
+        in_progress_docs = []
+
+    analysis_in_progress = len(in_progress_docs) > 0
+    if analysis_in_progress:
+        active_job = in_progress_docs[0]
+        st.warning(
+            f"⏳ Analysis is currently running for **{active_job.get('filename', 'Contract')}** "
+            f"(`{active_job.get('document_id', '')}`). New uploads are paused until the current file finishes."
+        )
+
     upload_zone_html = f"""
     <div style="background:#FFFFFF; border:2px dashed #CBD5E1; border-radius:14px; padding:2rem; text-align:center; margin-bottom:1.25rem;">
         <div style="font-size:2.4rem; margin-bottom:0.5rem;">📂</div>
@@ -55,9 +72,10 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
         type=["pdf", "docx"],
         help=f"Upload standard PDF or DOCX agreements. File size limit is {max_upload_mb} MB.",
         label_visibility="collapsed",
+        disabled=analysis_in_progress,
     )
 
-    if uploaded_file is not None:
+    if uploaded_file is not None and not analysis_in_progress:
         raw_bytes = uploaded_file.getvalue()
         ext = uploaded_file.name.rsplit(".", 1)[-1].upper() if "." in uploaded_file.name else "UNKNOWN"
         now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -86,7 +104,7 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
         if exceeds_limit:
             st.error(f"File exceeds the {max_upload_mb} MB upload limit ({_format_size(len(raw_bytes))}).")
 
-        if st.button("Confirm & Upload Contract to Secure Vault", type="primary", use_container_width=True, disabled=exceeds_limit):
+        if st.button("Confirm & Upload Contract to Secure Vault", type="primary", width="stretch", disabled=exceeds_limit or analysis_in_progress):
             with st.spinner("Extracting text layers, checking integrity, and indexing document..."):
                 try:
                     resp = client.upload_document(
@@ -96,6 +114,7 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
                     )
                     st.session_state["selected_document_id"] = resp["document_id"]
                     st.session_state["last_upload_response"] = resp
+                    st.session_state.pop("sidebar_active_contract", None)
                     loc_summary = (
                         f"{resp['page_count']} pages indexed"
                         if resp["file_type"] == "pdf"
@@ -181,7 +200,7 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
                 """
                 st.markdown(_clean_html(notice_html), unsafe_allow_html=True)
 
-                if st.button(btn_label, type="primary", use_container_width=True):
+                if st.button(btn_label, type="primary", width="stretch", disabled=False):
                     progress_bar = st.progress(0.1, text="Queuing contract intelligence pipeline...")
                     try:
                         client.analyze_document(selected_id)
@@ -191,15 +210,16 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
                         last_logged_stage = None
 
                         while time.time() - start_time < max_wait_seconds:
-                            status_resp = client.get_analysis_status(selected_id)
+                            status_resp = client.get_status(selected_id)
+                            proc_st = status_resp.get("processing_status", "")
                             current_stage = status_resp.get("current_stage")
-                            progress_pct = float(status_resp.get("progress_percent", 10.0))
-                            is_complete = status_resp.get("is_complete", False)
-                            has_failed = status_resp.get("has_failed", False)
+                            progress_pct = max(0, min(100, int(float(status_resp.get("progress_percent") or 10))))
+                            is_complete = proc_st in {"analyzed", "partially_analyzed"}
+                            has_failed = proc_st == "failed"
 
                             if current_stage != last_logged_stage:
-                                stage_label = current_stage.replace("_", " ").title() if current_stage else "Processing"
-                                progress_bar.progress(int(progress_pct), text=f"Stage: {stage_label} ({int(progress_pct)}%)")
+                                stage_label = status_resp.get("stage") or (current_stage.replace("_", " ").title() if current_stage else "Processing")
+                                progress_bar.progress(progress_pct, text=f"Stage: {stage_label} ({progress_pct}%)")
                                 last_logged_stage = current_stage
 
                             if is_complete:
@@ -209,7 +229,7 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
                                 st.rerun()
 
                             if has_failed:
-                                err = status_resp.get("error_message", "Unknown pipeline failure")
+                                err = status_resp.get("last_error") or "Unknown pipeline failure"
                                 progress_bar.empty()
                                 st.error(f"Analysis pipeline failed: {err}")
                                 break
@@ -220,3 +240,17 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
                     except APIError as exc:
                         progress_bar.empty()
                         st.error(f"Failed to initiate analysis: {exc.message}")
+
+    if analysis_in_progress:
+        import time
+
+        active_job = in_progress_docs[0]
+        try:
+            st_info = client.get_status(active_job["document_id"])
+            pct = max(0, min(100, int(float(st_info.get("progress_percent") or 10))))
+            stg = st_info.get("stage") or "Processing"
+            st.progress(pct, text=f"Analyzing {active_job.get('filename', 'Contract')}: {stg} ({pct}%)")
+        except APIError:
+            pass
+        time.sleep(2.0)
+        st.rerun()

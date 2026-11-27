@@ -78,59 +78,113 @@ header[data-testid="stHeader"] {
 
 /* Sidebar Premium Deep Navy Styling */
 [data-testid="stSidebar"] {
-    background-color: var(--le-navy) !important;
-    border-right: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 2px 0 12px rgba(11, 19, 37, 0.15);
+    background-color: #101B35 !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 2px 0 12px rgba(11, 19, 37, 0.12);
+    width: 268px !important;
+    min-width: 268px !important;
+    transition: width 0.2s ease, min-width 0.2s ease !important;
 }
 
 [data-testid="stSidebar"] * {
     color: #F8FAFC;
 }
 
-[data-testid="stSidebar"] h1, 
-[data-testid="stSidebar"] h2, 
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
 [data-testid="stSidebar"] h3 {
     color: #FFFFFF !important;
     font-weight: 700;
 }
 
 [data-testid="stSidebar"] hr {
-    border-color: rgba(255, 255, 255, 0.1) !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
-/* Sidebar Selectbox */
+/* Collapse / Expand Controls (PanelLeftClose / PanelLeftOpen) */
+[data-testid="stSidebarCollapseButton"] button,
+[data-testid="collapsedControl"] button,
+[data-testid="stSidebarCollapsedControl"] button {
+    border-radius: 8px !important;
+    color: #A5B1C5 !important;
+    transition: background-color 0.15s ease, color 0.15s ease !important;
+}
+
+[data-testid="stSidebarCollapseButton"] button:hover {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+    color: #FFFFFF !important;
+}
+
+/* Sidebar Active Contract Selectbox */
+.le-contract-label {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #94A3B8;
+    margin: 1.25rem 0 0.45rem 0;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 [data-testid="stSidebar"] .stSelectbox label {
-    color: #CBD5E1 !important;
-    font-size: 0.78rem !important;
+    color: #A5B1C5 !important;
+    font-size: 0.72rem !important;
     font-weight: 600 !important;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
 }
 
-[data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] {
-    background-color: #172642 !important;
-    border: 1px solid rgba(255, 255, 255, 0.14) !important;
-    border-radius: var(--le-radius-sm) !important;
+[data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"],
+[data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] div {
+    background-color: #162444 !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    border-radius: 10px !important;
+    color: #F8FAFC !important;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+[data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"]:hover,
+[data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] > div:hover {
+    border-color: rgba(53, 106, 230, 0.65) !important;
+}
+
+[data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"]:focus-within,
+[data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] > div:focus-within {
+    border-color: #356AE6 !important;
+    box-shadow: 0 0 0 2px rgba(53, 106, 230, 0.25) !important;
 }
 
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] * {
     color: #F8FAFC !important;
+    background-color: transparent !important;
+    text-overflow: ellipsis !important;
+    overflow: hidden !important;
+    white-space: nowrap !important;
 }
 
-/* Sidebar Action Buttons (e.g. Sign Out) */
+[data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] svg {
+    fill: #A5B1C5 !important;
+}
+
+/* Sidebar Action Buttons (Sign Out) */
 [data-testid="stSidebar"] .stButton button {
-    background-color: rgba(239, 68, 68, 0.12) !important;
-    border: 1px solid rgba(239, 68, 68, 0.4) !important;
+    background-color: rgba(239, 68, 68, 0.1) !important;
+    border: 1px solid rgba(239, 68, 68, 0.32) !important;
     color: #FCA5A5 !important;
     font-weight: 600 !important;
-    border-radius: 8px !important;
+    font-size: 0.84rem !important;
+    border-radius: 10px !important;
     padding: 0.45rem 1rem !important;
-    transition: all 0.2s ease !important;
+    transition: all 0.18s ease !important;
 }
 
 [data-testid="stSidebar"] .stButton button:hover {
-    background-color: rgba(239, 68, 68, 0.28) !important;
-    border-color: rgba(239, 68, 68, 0.75) !important;
+    background-color: rgba(239, 68, 68, 0.24) !important;
+    border-color: rgba(239, 68, 68, 0.65) !important;
     color: #FFFFFF !important;
 }
 
@@ -139,25 +193,180 @@ header[data-testid="stHeader"] {
     color: inherit !important;
 }
 
-/* Sidebar Navigation Items */
+/* Sidebar Navigation Items (48px height, 10px radius, Lucide SVG outline icons) */
+[data-testid="stSidebarNav"] {
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.5rem !important;
+}
+
 [data-testid="stSidebarNav"] li a {
-    border-radius: var(--le-radius-sm);
-    padding: 0.5rem 0.75rem !important;
-    margin: 0.15rem 0.5rem !important;
-    font-weight: 500;
-    transition: all 0.2s ease;
+    height: 48px !important;
+    min-height: 48px !important;
+    border-radius: 10px !important;
+    padding: 0 14px !important;
+    margin: 3px 10px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    color: #A5B1C5 !important;
+    font-weight: 500 !important;
+    font-size: 0.88rem !important;
+    border-left: 3px solid transparent !important;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease !important;
+    position: relative !important;
+    text-decoration: none !important;
+}
+
+[data-testid="stSidebarNav"] li a p,
+[data-testid="stSidebarNav"] li a span {
+    color: inherit !important;
+    font-weight: inherit !important;
+    margin: 0 !important;
+    white-space: nowrap !important;
+}
+
+[data-testid="stSidebarNav"] li a::before {
+    content: "";
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    background-color: #A5B1C5;
+    mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    transition: background-color 0.18s ease;
 }
 
 [data-testid="stSidebarNav"] li a:hover {
-    background-color: rgba(255, 255, 255, 0.08) !important;
+    background-color: rgba(255, 255, 255, 0.06) !important;
     color: #FFFFFF !important;
 }
 
+[data-testid="stSidebarNav"] li a:hover::before {
+    background-color: #FFFFFF !important;
+}
+
 [data-testid="stSidebarNav"] li a[aria-current="page"] {
-    background-color: rgba(53, 106, 230, 0.22) !important;
-    border-left: 3px solid var(--le-blue) !important;
+    background-color: #1C315D !important;
+    border-left: 3px solid #356AE6 !important;
     color: #FFFFFF !important;
+    font-weight: 600 !important;
+}
+
+[data-testid="stSidebarNav"] li a[aria-current="page"]::before {
+    background-color: #FFFFFF !important;
+}
+
+/* Lucide Monochrome Outline Icons per Route */
+[data-testid="stSidebarNav"] ul li:first-child a::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='7' height='9' x='3' y='3' rx='1'/%3E%3Crect width='7' height='5' x='14' y='3' rx='1'/%3E%3Crect width='7' height='9' x='14' y='12' rx='1'/%3E%3Crect width='7' height='5' x='3' y='16' rx='1'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='7' height='9' x='3' y='3' rx='1'/%3E%3Crect width='7' height='5' x='14' y='3' rx='1'/%3E%3Crect width='7' height='9' x='14' y='12' rx='1'/%3E%3Crect width='7' height='5' x='3' y='16' rx='1'/%3E%3C/svg%3E");
+}
+[data-testid="stSidebarNav"] li a[href*="Upload_Contract"]::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z'/%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M12 12v6'/%3E%3Cpath d='m15 15-3-3-3 3'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z'/%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M12 12v6'/%3E%3Cpath d='m15 15-3-3-3 3'/%3E%3C/svg%3E");
+}
+[data-testid="stSidebarNav"] li a[href*="Document_Analysis"]::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M4.268 21a2 2 0 0 0 1.727 1H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3'/%3E%3Cpath d='m9 18-1.5-1.5'/%3E%3Ccircle cx='5' cy='14' r='3'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M4.268 21a2 2 0 0 0 1.727 1H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3'/%3E%3Cpath d='m9 18-1.5-1.5'/%3E%3Ccircle cx='5' cy='14' r='3'/%3E%3C/svg%3E");
+}
+[data-testid="stSidebarNav"] li a[href*="Risk_Analysis"]::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E");
+}
+[data-testid="stSidebarNav"] li a[href*="Clause_Comparison"]::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/%3E%3Cpath d='m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/%3E%3Cpath d='M7 21h10'/%3E%3Cpath d='M12 3v18'/%3E%3Cpath d='M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/%3E%3Cpath d='m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/%3E%3Cpath d='M7 21h10'/%3E%3Cpath d='M12 3v18'/%3E%3Cpath d='M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2'/%3E%3C/svg%3E");
+}
+[data-testid="stSidebarNav"] li a[href*="Missing_Clauses"]::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.315 8.685a.98.98 0 0 1 .837-.276c.47.07.802.48.968.925a2.501 2.501 0 1 0 3.214-3.214c-.446-.166-.855-.497-.925-.968a.979.979 0 0 1 .276-.837l1.61-1.61a2.404 2.404 0 0 1 1.704-.707c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.315 8.685a.98.98 0 0 1 .837-.276c.47.07.802.48.968.925a2.501 2.501 0 1 0 3.214-3.214c-.446-.166-.855-.497-.925-.968a.979.979 0 0 1 .276-.837l1.61-1.61a2.404 2.404 0 0 1 1.704-.707c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z'/%3E%3C/svg%3E");
+}
+[data-testid="stSidebarNav"] li a[href*="Reports"]::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 7h-3a2 2 0 0 1-2-2V2'/%3E%3Cpath d='M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z'/%3E%3Cpath d='M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 7h-3a2 2 0 0 1-2-2V2'/%3E%3Cpath d='M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z'/%3E%3Cpath d='M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8'/%3E%3C/svg%3E");
+}
+[data-testid="stSidebarNav"] li a[href*="Settings"]::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+}
+
+/* Collapsed Sidebar (72px Icon-Only Rail + Hover Tooltips) */
+[data-testid="stSidebar"][aria-expanded="false"] {
+    width: 72px !important;
+    min-width: 72px !important;
+    max-width: 72px !important;
+    transform: none !important;
+    margin-left: 0 !important;
+    visibility: visible !important;
+    overflow: visible !important;
+}
+
+[data-testid="stSidebar"][aria-expanded="false"] > div:first-child {
+    width: 72px !important;
+    overflow: visible !important;
+}
+
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarNav"] {
+    overflow: visible !important;
+}
+
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarNav"] li a {
+    justify-content: center !important;
+    padding: 0 !important;
+    margin: 4px 10px !important;
+    gap: 0 !important;
+}
+
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarNav"] li a p,
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarNav"] li a span {
+    display: none !important;
+}
+
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarNav"] li a:hover::after {
+    position: absolute;
+    left: 62px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #0B1325;
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 0.78rem;
     font-weight: 600;
+    white-space: nowrap;
+    z-index: 9999;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    pointer-events: none;
+}
+
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarNav"] ul li:first-child a:hover::after { content: "Dashboard"; }
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarNav"] li a[href*="Upload_Contract"]:hover::after { content: "Upload Contract"; }
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarNav"] li a[href*="Document_Analysis"]:hover::after { content: "Document Analysis"; }
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarNav"] li a[href*="Risk_Analysis"]:hover::after { content: "Risk Assessment"; }
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarNav"] li a[href*="Clause_Comparison"]:hover::after { content: "Clause Comparison"; }
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarNav"] li a[href*="Missing_Clauses"]:hover::after { content: "Missing Clauses"; }
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarNav"] li a[href*="Reports"]:hover::after { content: "Reports"; }
+[data-testid="stSidebar"][aria-expanded="false"] [data-testid="stSidebarNav"] li a[href*="Settings"]:hover::after { content: "Settings"; }
+
+[data-testid="stSidebar"][aria-expanded="false"] .le-sidebar-brand-text,
+[data-testid="stSidebar"][aria-expanded="false"] .le-contract-label,
+[data-testid="stSidebar"][aria-expanded="false"] .stSelectbox,
+[data-testid="stSidebar"][aria-expanded="false"] .le-user-info,
+[data-testid="stSidebar"][aria-expanded="false"] .stButton {
+    display: none !important;
+}
+
+[data-testid="stSidebar"][aria-expanded="false"] .le-sidebar-brand,
+[data-testid="stSidebar"][aria-expanded="false"] .le-sidebar-user {
+    justify-content: center !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
 }
 
 /* Premium Page Header Banner */
@@ -644,44 +853,39 @@ def render_disclaimer_footer() -> None:
 def render_sidebar_context(client: LegalEaseAPIClient) -> tuple[dict | None, list[dict], str | None]:
     """Render complete enterprise sidebar: branding, live engine telemetry, document switcher, and user profile."""
     with st.sidebar:
-        # 1. Premium Logo & Brand
+        # 1. Clean LegalEase Brand Header (Zero emojis, monochrome SVG logo)
+        _logo_svg = (
+            '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" '
+            'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+            '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/>'
+            '<path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/>'
+            '<path d="M7 21h10"/><path d="M12 3v18"/>'
+            '<path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>'
+        )
+        _file_svg = (
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" '
+            'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+            '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>'
+            '<path d="M14 2v4a2 2 0 0 0 2 2h4"/>'
+            '<path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>'
+        )
         st.markdown(
-            """
+            f"""
             <div class="le-sidebar-brand">
-                <div class="le-sidebar-logo-icon">⚖️</div>
-                <div>
+                <div class="le-sidebar-logo-icon">{_logo_svg}</div>
+                <div class="le-sidebar-brand-text">
                     <div class="le-sidebar-title">LegalEase</div>
-                    <div class="le-sidebar-subtitle">Contract Intelligence</div>
+                    <div class="le-sidebar-subtitle">CONTRACT INTELLIGENCE</div>
                 </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-        # 2. Telemetry & Engine Health Check
+        # 2. Backend Health Check (no model name displayed)
         health_data = None
         try:
             health_data = client.health()
-            ai_label = health_data.get("llm_model") or (
-                "Gemini 2.5 Flash" if health_data.get("gemini_configured") else "Deterministic Fallback"
-            )
-            dot_class = "online" if (health_data.get("groq_configured") or health_data.get("gemini_configured")) else "offline"
-
-            st.markdown(
-                f"""
-                <div class="le-sidebar-pill">
-                    <div class="le-sidebar-pill-title">
-                        <span>Platform Engine</span>
-                        <span style="font-size:0.7rem; color:#10B981; font-weight:700;">LIVE</span>
-                    </div>
-                    <div style="font-size:0.82rem; font-weight:600; color:#FFFFFF; display:flex; align-items:center;">
-                        <span class="le-status-dot {dot_class}"></span>
-                        {ai_label}
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
         except APIError as exc:
             st.markdown(
                 f"""
@@ -707,9 +911,10 @@ def render_sidebar_context(client: LegalEaseAPIClient) -> tuple[dict | None, lis
         selected_id = st.session_state.get("selected_document_id")
 
         st.markdown(
-            """
-            <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#94A3B8; margin:0.5rem 0 0.25rem 0;">
-                Active Contract
+            f"""
+            <div class="le-contract-label">
+                {_file_svg}
+                <span>Active Contract</span>
             </div>
             """,
             unsafe_allow_html=True,

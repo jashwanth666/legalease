@@ -67,8 +67,10 @@ with sc1:
         """,
         unsafe_allow_html=True,
     )
+    any_analyzing = any(d.get("processing_status") in {"queued", "processing"} for d in docs)
+
     if nda_path.exists():
-        if st.button("📥 Load Sample NDA", key="btn_load_sample_nda", use_container_width=True):
+        if st.button("📥 Load Sample NDA", key="btn_load_sample_nda", width="stretch", disabled=any_analyzing):
             try:
                 resp = client.upload_document(
                     filename="sample_nda.pdf",
@@ -77,6 +79,7 @@ with sc1:
                 )
                 st.session_state["selected_document_id"] = resp["document_id"]
                 st.session_state["last_upload_response"] = resp
+                st.session_state.pop("sidebar_active_contract", None)
                 st.success(f"Loaded sample NDA as `{resp['document_id']}`. Ready for analysis!")
                 st.rerun()
             except APIError as exc:
@@ -109,7 +112,7 @@ with sc2:
         unsafe_allow_html=True,
     )
     if srv_path.exists():
-        if st.button("📥 Load Sample Service Agreement", key="btn_load_sample_srv", use_container_width=True):
+        if st.button("📥 Load Sample Service Agreement", key="btn_load_sample_srv", width="stretch", disabled=any_analyzing):
             try:
                 resp = client.upload_document(
                     filename="sample_service_agreement.pdf",
@@ -118,6 +121,7 @@ with sc2:
                 )
                 st.session_state["selected_document_id"] = resp["document_id"]
                 st.session_state["last_upload_response"] = resp
+                st.session_state.pop("sidebar_active_contract", None)
                 st.success(f"Loaded Master Services Agreement as `{resp['document_id']}`. Ready for analysis!")
                 st.rerun()
             except APIError as exc:

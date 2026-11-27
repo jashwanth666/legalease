@@ -74,14 +74,32 @@ def create_app() -> FastAPI:
     )
 
     @app.get("/health", response_model=HealthResponse, tags=["System"])
-    def health_check() -> HealthResponse:
+    def health_check(verify_llm: bool = False) -> HealthResponse:
+        from backend.services.llm_service import LLMService, get_provider_connectivity
+
         current = get_settings()
         if current.has_groq_key:
+            active_provider = "groq"
             active_model = f"Groq ({current.groq_model})"
         elif current.has_gemini_key:
+            active_provider = "gemini"
             active_model = current.gemini_model
         else:
+            active_provider = None
             active_model = "Deterministic Fallback"
+
+        if active_provider is None:
+            llm_status = "not_configured"
+            llm_status_detail = "No LLM API key is configured."
+        elif verify_llm:
+            llm_status, llm_status_detail = LLMService().verify_connectivity()
+        else:
+            cached = get_provider_connectivity(active_provider)
+            if cached is not None:
+                llm_status, llm_status_detail = cached
+            else:
+                llm_status = "configured"
+                llm_status_detail = "Credentials configured; live connectivity not yet verified."
 
         return HealthResponse(
             status="ok",
@@ -90,6 +108,8 @@ def create_app() -> FastAPI:
             gemini_configured=current.has_gemini_key,
             groq_configured=current.has_groq_key,
             llm_model=active_model,
+            llm_status=llm_status,
+            llm_status_detail=llm_status_detail,
             max_upload_size_mb=current.max_upload_size_mb,
             rate_limiter_backend=get_active_rate_limiter_backend(),
             disclaimer=LEGAL_DISCLAIMER,

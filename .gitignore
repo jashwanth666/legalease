@@ -41,4 +41,5 @@ scratch/
 .idea/
 *.swp
 repomix-output.xml
+.playwright-mcp/
 

@@ -11,7 +11,7 @@ LegalEase helps startups, entrepreneurs, and small businesses screen contracts b
 - **Frontend:** Streamlit (8-page SaaS UI with custom navy/white/blue CSS)
 - **Backend:** Python, FastAPI, Uvicorn
 - **Authentication & Security:** Argon2id password hashing, RFC 7519 HS256 JWT, HttpOnly secure cookies, CSRF-hardened headers/cookies, role-based access control (`admin`, `legal_reviewer`, `employee`), pluggable distributed sliding-window rate limiting (Redis-backed with thread-safe in-memory dev fallback), and tenant-isolated workspaces
-- **Generative AI:** Google Gemini API (`google-genai`, `langchain-google-genai`) with Pydantic structured outputs and explicit deterministic fallback when `GEMINI_API_KEY` is omitted
+- **Generative AI:** Groq (`langchain-openai` OpenAI-compatible endpoint, default `qwen/qwen3.8-27b`) and Google Gemini (`google-genai`, `langchain-google-genai`) with Pydantic structured outputs and explicit deterministic fallback when no LLM API key is configured or provider calls fail
 - **Agentic Orchestration:** LangGraph (`StateGraph` with parallel fan-out for Risk Assessment, RAG Comparison, and Missing Clause Detection, followed by Evidence Verification)
 - **RAG & Embeddings:** FAISS + Sentence Transformers (`all-MiniLM-L6-v2` with offline deterministic fallback) + LangChain `BaseRetriever`
 - **Document Processing:** PyMuPDF (`pymupdf`) for PDFs, `python-docx` for Word files
@@ -54,13 +54,20 @@ python -c "import secrets; print('ADMIN_BOOTSTRAP_SECRET=' + secrets.token_hex(3
 
 Configure `.env`:
 ```env
+# Primary LLM provider (if GROQ_API_KEY is set, Groq takes precedence)
+GROQ_API_KEY=your_groq_api_key_here
+GROQ_MODEL=qwen/qwen3.8-27b
+
+# Fallback LLM provider (used when GROQ_API_KEY is omitted)
 GEMINI_API_KEY=your_gemini_api_key_here
 GEMINI_MODEL=gemini-2.5-flash
+
+MAX_UPLOAD_SIZE_MB=30
 JWT_SECRET_KEY=your_generated_jwt_secret_here
 ADMIN_BOOTSTRAP_SECRET=your_generated_bootstrap_secret_here
 ENVIRONMENT=development
 ```
-*(If `GEMINI_API_KEY` is omitted, LegalEase runs in deterministic screening fallback mode and explicitly marks fallback outputs—never labeling fallback results as Gemini analysis.)*
+**Provider Selection & Fallback:** If `GROQ_API_KEY` is configured, LegalEase routes LLM calls through Groq. Otherwise, if `GEMINI_API_KEY` is configured, it uses Google Gemini. If neither key is set—or if a live provider request fails—LegalEase runs in deterministic screening fallback mode and explicitly marks fallback outputs without ever labeling them as AI analysis.
 
 ### 3. Initialize the System Administrator
 Before users can create accounts, initialize the primary system administrator:
@@ -126,7 +133,7 @@ The repository includes a GitHub Actions workflow (`.github/workflows/ci.yml`) p
 - `PATCH /api/auth/users/{user_id}` — Admin updates team member status with last-admin protection
 
 ### Documents & Analysis
-- `GET /health` — Server and Gemini configuration status
+- `GET /health` — Server, LLM provider configuration/connectivity, and upload limit status
 - `POST /api/upload` — Validate, store, and extract page-referenced text from PDF/DOCX (tenant-isolated)
 - `GET /api/documents` — List uploaded contracts for the authenticated tenant/user
 - `GET /api/documents/{document_id}` — Document metadata and extracted pages
