@@ -65,24 +65,52 @@ class LLMInvocationError(Exception):
 
 
 class LLMService:
-    """Provides structured and plain-text calls to Google Gemini via LangChain."""
+    """Provides structured and plain-text calls to Groq or Google Gemini via LangChain."""
 
     def __init__(self, api_key: str | None = None, model_name: str | None = None) -> None:
         settings = get_settings()
-        self.api_key = (api_key if api_key is not None else settings.gemini_api_key).strip()
-        self.model_name = model_name or settings.gemini_model
+        if api_key is not None:
+            self.api_key = api_key.strip()
+            self.provider = "groq" if self.api_key.startswith("gsk_") else "gemini"
+            self.model_name = model_name or (settings.groq_model if self.provider == "groq" else settings.gemini_model)
+        elif settings.has_groq_key:
+            self.provider = "groq"
+            self.api_key = settings.groq_api_key.strip()
+            self.model_name = model_name or settings.groq_model
+        else:
+            self.provider = "gemini"
+            self.api_key = (settings.gemini_api_key or "").strip()
+            self.model_name = model_name or settings.gemini_model
+
         self.last_status: str = "ok" if self.is_available else "missing_key"
-        self.last_error_reason: str | None = None if self.is_available else "Gemini API key is not configured."
+        self.last_error_reason: str | None = None if self.is_available else "LLM API key is not configured."
 
     @property
     def is_available(self) -> bool:
-        return bool(self.api_key and self.api_key != "your_gemini_api_key_here")
+        return bool(self.api_key and self.api_key not in {"your_gemini_api_key_here", "your_groq_api_key_here"})
 
     def _build_chat_model(self, temperature: float = 0.1):
         if not self.is_available:
             self.last_status = "missing_key"
-            self.last_error_reason = "Gemini API key is not configured."
+            self.last_error_reason = "LLM API key is not configured."
             raise LLMUnavailableError(self.last_error_reason, status_label="missing_key")
+
+        if self.provider == "groq":
+            try:
+                from langchain_openai import ChatOpenAI
+            except ImportError as exc:
+                self.last_status = "dependency_missing"
+                self.last_error_reason = "langchain-openai is not installed."
+                raise LLMUnavailableError(self.last_error_reason, status_label="dependency_missing") from exc
+
+            return ChatOpenAI(
+                base_url="https://api.groq.com/openai/v1",
+                api_key=self.api_key,
+                model=self.model_name,
+                temperature=temperature,
+                max_retries=1,
+            )
+
         try:
             from langchain_google_genai import ChatGoogleGenerativeAI
         except ImportError as exc:

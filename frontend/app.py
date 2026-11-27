@@ -1,4 +1,4 @@
-"""Main Streamlit application entrypoint registering all 8 LegalEase SaaS pages."""
+# Main Streamlit application entrypoint registering all 8 LegalEase SaaS pages.
 
 from pathlib import Path
 import sys
@@ -18,7 +18,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-"""Main Streamlit application entrypoint registering all 8 LegalEase SaaS pages."""
+# Main Streamlit application entrypoint registering all 8 LegalEase SaaS pages.
 
 import html
 from pathlib import Path

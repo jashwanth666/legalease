@@ -28,6 +28,8 @@ class Settings(BaseSettings):
 
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    groq_api_key: str = ""
+    groq_model: str = "qwen/qwen3.8-27b"
     embedding_model: str = "all-MiniLM-L6-v2"
 
     max_upload_size_mb: int = 15
@@ -145,6 +147,15 @@ class Settings(BaseSettings):
     def has_gemini_key(self) -> bool:
         key = (self.gemini_api_key or "").strip()
         return bool(key and key != "your_gemini_api_key_here")
+
+    @property
+    def has_groq_key(self) -> bool:
+        key = (self.groq_api_key or "").strip()
+        return bool(key and key != "your_groq_api_key_here")
+
+    @property
+    def has_llm_key(self) -> bool:
+        return self.has_groq_key or self.has_gemini_key
 
     def ensure_directories(self) -> None:
         """Create required runtime directories if missing."""

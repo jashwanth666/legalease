@@ -18,7 +18,7 @@ health, docs, selected_id = render_sidebar_context(client)
 
 render_page_header(
     title="Platform Settings",
-    subtitle="Configure API endpoints, inspect Gemini 2.5 AI telemetry, rebuild FAISS vector stores, and verify privacy controls.",
+    subtitle="Configure API endpoints, inspect active AI engine telemetry, rebuild FAISS vector stores, and verify privacy controls.",
     category="Administration",
     active_doc_name=selected_id,
 )
@@ -76,65 +76,92 @@ with tab_conn:
 # TAB 2: AI & Model Telemetry
 with tab_ai:
     st.markdown(
-        """
-        <div class="le-section-header">
-            <div>
-                <h3 class="le-section-title">GenAI Intelligence Engine</h3>
-                <p class="le-section-subtitle">Real-time status of Google Gemini and offline fallback heuristics</p>
+        clean_html(
+            """
+            <div class="le-section-header">
+                <div>
+                    <h3 class="le-section-title">GenAI Intelligence Engine</h3>
+                    <p class="le-section-subtitle">Real-time status of configured LLM provider and offline fallback heuristics</p>
+                </div>
             </div>
-        </div>
-        """,
+            """
+        ),
         unsafe_allow_html=True,
     )
 
+    groq_on = health.get("groq_configured", False) if health else False
     gemini_on = health.get("gemini_configured", False) if health else False
+    active_llm = (health.get("llm_model") or "Deterministic Fallback") if health else "Backend Offline"
 
-    if gemini_on:
+    if groq_on:
         st.markdown(
-            """
-            <div class="le-card" style="border-left:4px solid #16A36A;">
-                <div style="font-size:0.95rem; font-weight:700; color:#166534; margin-bottom:0.25rem;">
-                    ✓ Google Gemini 2.5 Flash Online
+            clean_html(
+                f"""
+                <div class="le-card" style="border-left:4px solid #16A36A;">
+                    <div style="font-size:0.95rem; font-weight:700; color:#166534; margin-bottom:0.25rem;">
+                        ✓ {html.escape(active_llm)} Online
+                    </div>
+                    <div style="font-size:0.84rem; color:#14532D;">
+                        The server has loaded a valid Groq API key. Structured JSON output, multi-turn contract classification,
+                        and generative risk assessments are routed through Groq with automatic transient rate-limit backoff.
+                    </div>
                 </div>
-                <div style="font-size:0.84rem; color:#14532D;">
-                    The server has loaded a valid Google Gemini API key. Structured JSON output, multi-turn contract classification,
-                    and generative risk assessments are enabled with automatic transient 429 rate-limit backoff.
+                """
+            ),
+            unsafe_allow_html=True,
+        )
+    elif gemini_on:
+        st.markdown(
+            clean_html(
+                f"""
+                <div class="le-card" style="border-left:4px solid #16A36A;">
+                    <div style="font-size:0.95rem; font-weight:700; color:#166534; margin-bottom:0.25rem;">
+                        ✓ Google Gemini ({html.escape(active_llm)}) Online
+                    </div>
+                    <div style="font-size:0.84rem; color:#14532D;">
+                        The server has loaded a valid Google Gemini API key. Structured JSON output, multi-turn contract classification,
+                        and generative risk assessments are enabled with automatic transient 429 rate-limit backoff.
+                    </div>
                 </div>
-            </div>
-            """,
+                """
+            ),
             unsafe_allow_html=True,
         )
     else:
         st.markdown(
-            """
-            <div class="le-card" style="border-left:4px solid #E69A32;">
-                <div style="font-size:0.95rem; font-weight:700; color:#92400E; margin-bottom:0.25rem;">
-                    ⚠️ Operating in Deterministic Screening Fallback Mode
+            clean_html(
+                """
+                <div class="le-card" style="border-left:4px solid #E69A32;">
+                    <div style="font-size:0.95rem; font-weight:700; color:#92400E; margin-bottom:0.25rem;">
+                        ⚠️ Operating in Deterministic Screening Fallback Mode
+                    </div>
+                    <div style="font-size:0.84rem; color:#78350F;">
+                        No active <code>GROQ_API_KEY</code> or <code>GEMINI_API_KEY</code> was detected in the backend <code>.env</code> file. LegalEase continues to operate using
+                        deterministic rule-based pattern matching, regex classification, and weighted heuristic risk scoring.
+                        All fallback findings are transparently flagged as non-AI outputs.
+                    </div>
                 </div>
-                <div style="font-size:0.84rem; color:#78350F;">
-                    No <code>GEMINI_API_KEY</code> was detected in the backend <code>.env</code> file. LegalEase continues to operate using
-                    deterministic rule-based pattern matching, regex classification, and weighted heuristic risk scoring.
-                    All fallback findings are transparently flagged as non-AI outputs.
-                </div>
-            </div>
-            """,
+                """
+            ),
             unsafe_allow_html=True,
         )
 
     st.markdown(
-        """
-        <div class="le-card">
-            <div style="font-size:0.84rem; font-weight:700; color:#101B35; margin-bottom:0.4rem;">
-                Model Architecture & Quota Safeguards
+        clean_html(
+            f"""
+            <div class="le-card">
+                <div style="font-size:0.84rem; font-weight:700; color:#101B35; margin-bottom:0.4rem;">
+                    Model Architecture & Quota Safeguards
+                </div>
+                <ul style="font-size:0.82rem; color:#748094; margin:0; padding-left:1.2rem; line-height:1.6;">
+                    <li><strong>Active Model:</strong> <code>{html.escape(active_llm)}</code> with low temperature (0.1) for high reproducibility.</li>
+                    <li><strong>Pydantic Enforced:</strong> All LLM responses are validated via strict JSON Schema.</li>
+                    <li><strong>Batch Optimization:</strong> Comparison and classification calls are batched to preserve API request limits.</li>
+                    <li><strong>Key Privacy:</strong> API keys reside exclusively in server-side environment variables and are never transmitted to client browsers.</li>
+                </ul>
             </div>
-            <ul style="font-size:0.82rem; color:#748094; margin:0; padding-left:1.2rem; line-height:1.6;">
-                <li><strong>Model Tier:</strong> <code>gemini-2.5-flash</code> with temperature 0.1 for high reproducibility.</li>
-                <li><strong>Pydantic Enforced:</strong> All LLM responses are validated via strict JSON Schema.</li>
-                <li><strong>Batch Optimization:</strong> Comparison and classification calls are batched to preserve free-tier request limits.</li>
-                <li><strong>Key Privacy:</strong> API keys reside exclusively in server-side environment variables and are never transmitted to client browsers.</li>
-            </ul>
-        </div>
-        """,
+            """
+        ),
         unsafe_allow_html=True,
     )
 

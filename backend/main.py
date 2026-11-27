@@ -76,11 +76,21 @@ def create_app() -> FastAPI:
     @app.get("/health", response_model=HealthResponse, tags=["System"])
     def health_check() -> HealthResponse:
         current = get_settings()
+        if current.has_groq_key:
+            active_model = f"Groq ({current.groq_model})"
+        elif current.has_gemini_key:
+            active_model = current.gemini_model
+        else:
+            active_model = "Deterministic Fallback"
+
         return HealthResponse(
             status="ok",
             app=current.app_name,
             version=current.app_version,
             gemini_configured=current.has_gemini_key,
+            groq_configured=current.has_groq_key,
+            llm_model=active_model,
+            max_upload_size_mb=current.max_upload_size_mb,
             rate_limiter_backend=get_active_rate_limiter_backend(),
             disclaimer=LEGAL_DISCLAIMER,
         )

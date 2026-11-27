@@ -126,12 +126,9 @@ if proc_status in ("queued", "processing"):
                             {progress_pct}%
                         </div>
                     </div>
+                </div>
                 """
             ),
-            unsafe_allow_html=True,
-        )
-            </div>
-            """,
             unsafe_allow_html=True,
         )
         st.progress(progress_pct / 100.0)
@@ -203,10 +200,12 @@ with tab_summary:
             # Grounded Evidence Verification Summary Banner
             v_sum = analysis.get("verification_summary") or {}
             if v_sum:
-                tot_aud = v_sum.get("total_audited", 0)
-                ver_count = v_sum.get("verified_count", 0)
-                unver_count = v_sum.get("unverified_count", 0)
+                tot_aud = v_sum.get("total_findings", 0)
+                ver_count = v_sum.get("total_verified", 0)
+                unver_count = v_sum.get("total_unverified", 0)
                 ver_rate = v_sum.get("verification_rate_percent", 0.0)
+                meta_stats = v_sum.get("metadata") or {}
+                risk_stats = v_sum.get("risks") or {}
 
                 st.markdown(
                     _clean_html(
@@ -224,8 +223,8 @@ with tab_summary:
                                 <div>Total Audited: <strong style="color:#101B35;">{tot_aud}</strong></div>
                                 <div>Grounded / Verified: <strong style="color:#16A36A;">{ver_count}</strong></div>
                                 <div>Review Required: <strong style="color:#DC4545;">{unver_count}</strong></div>
-                                <div>Metadata Verified: <strong style="color:#101B35;">{v_sum.get('metadata_verified', 0)}/{v_sum.get('metadata_verified', 0) + v_sum.get('metadata_unverified', 0)}</strong></div>
-                                <div>Risks Verified: <strong style="color:#101B35;">{v_sum.get('risks_verified', 0)}/{v_sum.get('risks_verified', 0) + v_sum.get('risks_unverified', 0)}</strong></div>
+                                <div>Metadata Verified: <strong style="color:#101B35;">{meta_stats.get('verified', 0)}/{meta_stats.get('total', 0)}</strong></div>
+                                <div>Risks Verified: <strong style="color:#101B35;">{risk_stats.get('verified', 0)}/{risk_stats.get('total', 0)}</strong></div>
                             </div>
                         </div>
                         """
@@ -245,16 +244,8 @@ with tab_summary:
                 unsafe_allow_html=True,
             )
 
-            st.markdown(
-                _clean_html(
-                    f"""
-                    <div class="le-card" style="line-height:1.65; color:#172033; font-size:0.92rem;">
-                        {analysis.get('executive_summary', 'No executive summary available.')}
-                    </div>
-                    """
-                ),
-                unsafe_allow_html=True,
-            )
+            with st.container(border=True):
+                st.markdown(analysis.get("executive_summary") or "No executive summary available.")
         except APIError as exc:
             st.error(exc.message)
     else:
@@ -285,17 +276,6 @@ with tab_metadata:
                         </div>
                         """
                     ),
-                    unsafe_allow_html=True,
-                )
-                    <div style="background:#F8FAFC; border:1px solid #E6EAF0; border-radius:10px; padding:0.75rem 1rem; margin-bottom:1.25rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
-                        <div style="font-size:0.85rem; color:#475569;">
-                            Extraction Engine: <strong style="color:#101B35;">{html.escape(source_badge)}</strong>
-                        </div>
-                        <div style="font-size:0.85rem; color:#475569;">
-                            Completeness Score: <strong style="color:#0EA5E9;">{int(completeness * 100)}%</strong>
-                        </div>
-                    </div>
-                    """,
                     unsafe_allow_html=True,
                 )
 

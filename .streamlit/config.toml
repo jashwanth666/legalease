@@ -9,5 +9,8 @@ font = "sans serif"
 toolbarMode = "minimal"
 showErrorDetails = true
 
+[server]
+maxUploadSize = 30
+
 [browser]
 gatherUsageStats = false

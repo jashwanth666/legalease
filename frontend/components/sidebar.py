@@ -43,8 +43,23 @@ CUSTOM_CSS = """
 }
 
 /* Global Font & App Reset */
-html, body, [class*="css"], .stMarkdown, p, div, span, label, button, input, select {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+html, body, .stApp {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.stMarkdown, p, label, input, select {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Explicitly preserve Streamlit & Material Symbols ligature icon fonts */
+[data-testid*="Icon"], 
+[class*="material-symbols"], 
+[class*="material-icons"], 
+[data-testid="stIconMaterial"],
+[data-testid="stSidebarCollapseButton"] span,
+summary span,
+details summary > span:first-child {
+    font-family: 'Material Symbols Rounded', 'Material Symbols Outlined', 'Material Icons', sans-serif !important;
 }
 
 .stApp {
@@ -100,6 +115,28 @@ header[data-testid="stHeader"] {
 
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] * {
     color: #F8FAFC !important;
+}
+
+/* Sidebar Action Buttons (e.g. Sign Out) */
+[data-testid="stSidebar"] .stButton button {
+    background-color: rgba(239, 68, 68, 0.12) !important;
+    border: 1px solid rgba(239, 68, 68, 0.4) !important;
+    color: #FCA5A5 !important;
+    font-weight: 600 !important;
+    border-radius: 8px !important;
+    padding: 0.45rem 1rem !important;
+    transition: all 0.2s ease !important;
+}
+
+[data-testid="stSidebar"] .stButton button:hover {
+    background-color: rgba(239, 68, 68, 0.28) !important;
+    border-color: rgba(239, 68, 68, 0.75) !important;
+    color: #FFFFFF !important;
+}
+
+[data-testid="stSidebar"] .stButton button p,
+[data-testid="stSidebar"] .stButton button span {
+    color: inherit !important;
 }
 
 /* Sidebar Navigation Items */
@@ -233,11 +270,12 @@ header[data-testid="stHeader"] {
 }
 
 .le-kpi-value {
-    font-size: 2rem;
+    font-size: clamp(1.25rem, 1.65vw, 1.75rem);
     font-weight: 800;
     color: var(--le-text-primary);
-    line-height: 1.1;
+    line-height: 1.15;
     letter-spacing: -0.03em;
+    white-space: nowrap;
 }
 
 .le-kpi-subtitle {
@@ -624,9 +662,10 @@ def render_sidebar_context(client: LegalEaseAPIClient) -> tuple[dict | None, lis
         health_data = None
         try:
             health_data = client.health()
-            gemini_on = health_data.get("gemini_configured", False)
-            ai_label = "Gemini 2.5 Flash" if gemini_on else "Deterministic Fallback"
-            dot_class = "online"
+            ai_label = health_data.get("llm_model") or (
+                "Gemini 2.5 Flash" if health_data.get("gemini_configured") else "Deterministic Fallback"
+            )
+            dot_class = "online" if (health_data.get("groq_configured") or health_data.get("gemini_configured")) else "offline"
 
             st.markdown(
                 f"""
@@ -728,7 +767,7 @@ def render_sidebar_context(client: LegalEaseAPIClient) -> tuple[dict | None, lis
         )
 
         if st.session_state.get("auth_token"):
-            if st.button("Log Out", key="sidebar_logout_btn", use_container_width=True):
+            if st.button("Sign Out", key="sidebar_logout_btn", use_container_width=True):
                 st.session_state.pop("auth_token", None)
                 st.session_state.pop("user", None)
                 st.session_state.pop("selected_document_id", None)

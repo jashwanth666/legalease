@@ -24,7 +24,14 @@ def _format_size(num_bytes: int) -> str:
 
 def render_upload_workflow(client: LegalEaseAPIClient) -> None:
     """Render modern SaaS drag-and-drop upload zone, document preview, and confirmation workflow."""
-    upload_zone_html = """
+    max_upload_mb = 30
+    try:
+        health_info = client.health()
+        max_upload_mb = int(health_info.get("max_upload_size_mb") or 30)
+    except APIError:
+        pass
+
+    upload_zone_html = f"""
     <div style="background:#FFFFFF; border:2px dashed #CBD5E1; border-radius:14px; padding:2rem; text-align:center; margin-bottom:1.25rem;">
         <div style="font-size:2.4rem; margin-bottom:0.5rem;">📂</div>
         <div style="font-size:1.15rem; font-weight:700; color:#101B35; margin-bottom:0.25rem;">
@@ -36,7 +43,7 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
         <div style="display:flex; justify-content:center; gap:0.5rem; flex-wrap:wrap;">
             <span style="background:#EFF6FF; color:#1D4ED8; font-size:0.75rem; font-weight:700; padding:0.2rem 0.6rem; border-radius:999px;">PDF SUPPORTED</span>
             <span style="background:#EFF6FF; color:#1D4ED8; font-size:0.75rem; font-weight:700; padding:0.2rem 0.6rem; border-radius:999px;">DOCX SUPPORTED</span>
-            <span style="background:#F1F5F9; color:#475569; font-size:0.75rem; font-weight:700; padding:0.2rem 0.6rem; border-radius:999px;">MAX 15 MB</span>
+            <span style="background:#F1F5F9; color:#475569; font-size:0.75rem; font-weight:700; padding:0.2rem 0.6rem; border-radius:999px;">MAX {max_upload_mb} MB</span>
             <span style="background:#ECFDF5; color:#065F46; font-size:0.75rem; font-weight:700; padding:0.2rem 0.6rem; border-radius:999px;">ENCRYPTED STORAGE</span>
         </div>
     </div>
@@ -46,7 +53,7 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
     uploaded_file = st.file_uploader(
         "Upload File",
         type=["pdf", "docx"],
-        help="Upload standard PDF or DOCX agreements. File size limit is 15 MB.",
+        help=f"Upload standard PDF or DOCX agreements. File size limit is {max_upload_mb} MB.",
         label_visibility="collapsed",
     )
 
@@ -54,6 +61,7 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
         raw_bytes = uploaded_file.getvalue()
         ext = uploaded_file.name.rsplit(".", 1)[-1].upper() if "." in uploaded_file.name else "UNKNOWN"
         now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        exceeds_limit = len(raw_bytes) > max_upload_mb * 1024 * 1024
 
         file_card_html = f"""
         <div class="le-card" style="border:1px solid #356AE6; background:#F8FAFF; margin-bottom:1rem;">
@@ -75,7 +83,10 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
         """
         st.markdown(_clean_html(file_card_html), unsafe_allow_html=True)
 
-        if st.button("Confirm & Upload Contract to Secure Vault", type="primary", use_container_width=True):
+        if exceeds_limit:
+            st.error(f"File exceeds the {max_upload_mb} MB upload limit ({_format_size(len(raw_bytes))}).")
+
+        if st.button("Confirm & Upload Contract to Secure Vault", type="primary", use_container_width=True, disabled=exceeds_limit):
             with st.spinner("Extracting text layers, checking integrity, and indexing document..."):
                 try:
                     resp = client.upload_document(

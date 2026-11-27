@@ -29,7 +29,7 @@ if health is None:
     st.stop()
 
 # Top Hero / Welcome Banner with Primary CTA
-welcome_col, cta_col = st.columns([3, 1])
+welcome_col, cta_col = st.columns([2, 1], vertical_alignment="center")
 with welcome_col:
     st.markdown(
         """
