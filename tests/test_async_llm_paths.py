@@ -65,7 +65,7 @@ def test_acompare_clauses_returns_gemini_mode_and_no_fallback():
         category="Liability",
         confidence=0.95,
         description="Limits liability to 12 months of fees.",
-        analysis_source="gemini",
+        classification_source="gemini",
     )
 
     comparisons, retrieved_map, mode = asyncio.run(
@@ -112,7 +112,7 @@ def test_aassess_clauses_returns_gemini_mode_and_scoring_breakdown():
         category="Liability",
         confidence=0.95,
         description="Limits liability to 12 months of fees.",
-        analysis_source="gemini",
+        classification_source="gemini",
     )
 
     findings, mode = asyncio.run(agent.aassess_clauses([clause], [cls]))
@@ -131,7 +131,7 @@ def test_async_metadata_unpacks_classify_llm_exception_tuple():
     llm_service = MagicMock()
     llm_service.is_available = True
     llm_service.ainvoke_structured = AsyncMock(
-        side_effect=LLMInvocationError("quota_exhausted", "429 rate limit exceeded")
+        side_effect=LLMInvocationError("rate_limited", "429 rate limit exceeded")
     )
     agent = MetadataAgent(llm_service=llm_service)
 
@@ -147,6 +147,6 @@ def test_async_metadata_unpacks_classify_llm_exception_tuple():
     assert metadata is not None
     assert agent.last_run_meta["fallback_used"] is True
     assert isinstance(agent.last_run_meta["gemini_status"], str)
-    assert agent.last_run_meta["gemini_status"] == "quota_exhausted"
+    assert agent.last_run_meta["gemini_status"] == "rate_limited"
     assert isinstance(agent.last_run_meta["fallback_reason"], str)
     assert "429 rate limit exceeded" in agent.last_run_meta["fallback_reason"]
