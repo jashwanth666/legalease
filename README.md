@@ -8,7 +8,7 @@ LegalEase helps startups, entrepreneurs, and small businesses screen contracts b
 
 ## Architecture & Tech Stack
 
-- **Frontend:** Streamlit (8-page SaaS UI with custom navy/white/blue CSS)
+- **Frontend:** Streamlit (7-page SaaS UI with custom navy/white/blue CSS)
 - **Backend:** Python, FastAPI, Uvicorn
 - **Authentication & Security:** Argon2id password hashing, RFC 7519 HS256 JWT, HttpOnly secure cookies, CSRF-hardened headers/cookies, role-based access control (`admin`, `legal_reviewer`, `employee`), pluggable distributed sliding-window rate limiting (Redis-backed with thread-safe in-memory dev fallback), and tenant-isolated workspaces
 - **Generative AI:** Groq (`langchain-openai` OpenAI-compatible endpoint, default `qwen/qwen3.8-27b`) and Google Gemini (`google-genai`, `langchain-google-genai`) with Pydantic structured outputs and explicit deterministic fallback when no LLM API key is configured or provider calls fail

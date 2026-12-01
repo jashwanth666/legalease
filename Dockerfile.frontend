@@ -10,6 +10,7 @@ RUN pip install --no-cache-dir \
 
 COPY frontend ./frontend
 COPY .streamlit ./.streamlit
+COPY data/sample_contracts ./data/sample_contracts
 
 EXPOSE 8501
 

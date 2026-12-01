@@ -590,6 +590,7 @@ pages = [
     st.Page("pages/4_Clause_Comparison.py", title="Clause Comparison"),
     st.Page("pages/Missing_Clauses.py", title="Missing Clauses"),
     st.Page("pages/5_Reports.py", title="Reports"),
+    st.Page("pages/Settings.py", title="Settings"),
 ]
 
 nav = st.navigation(pages)

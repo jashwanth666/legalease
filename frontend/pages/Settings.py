@@ -319,7 +319,7 @@ with tab_sec:
                     ]
                     st.dataframe(user_rows, use_container_width=True, hide_index=True)
 
-                    manageable = [u for u in users_list if u["id"] != current_user.get("id")]
+                    manageable = [u for u in users_list if u["id"] != curr_user.get("id")]
                     if manageable:
                         st.markdown("###### Manage Team Member Account Status")
                         col_u, col_act, col_btn = st.columns([2, 1, 1])
@@ -362,7 +362,7 @@ with tab_sec:
                     🛡️ Upload Validation & DoS Hardening
                 </div>
                 <div style="font-size:0.82rem; color:#748094; line-height:1.55;">
-                    Uploads are inspected in streaming chunks, enforcing a strict 15 MB limit before memory allocation.
+                    Uploads are inspected in streaming chunks, enforcing a strict 30 MB limit before memory allocation.
                     Magic bytes verification ensures extension spoofing is rejected. Encrypted PDFs and zip-bomb DOCX files are blocked.
                 </div>
             </div>

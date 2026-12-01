@@ -377,10 +377,15 @@ class ComparisonAgent:
                     reference_clause=reference["text"],
                     similarity_score=float(reference.get("similarity_score", 0.0)),
                     jurisdiction=reference.get("jurisdiction", "General"),
-                    differences=[d.strip() for d in item.differences if d.strip()],
+                    differences=[d.strip() for d in item.differences if d.strip()]
+                    or ["Differences reviewed against illustrative reference."],
                     potential_implications=item.potential_implications.strip(),
                     recommendation=item.recommendation.strip(),
-                    comparison_source="gemini",
+                    illustrative_notice=reference.get(
+                        "illustrative_notice",
+                        "Illustrative reference example only, not a universally applicable legal standard.",
+                    ),
+                    analysis_source="gemini",
                     insufficient_evidence=False,
                 )
             )

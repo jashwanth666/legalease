@@ -86,12 +86,12 @@ class MetadataAgent:
                 gemini_result, clauses, document_id, full_text
             )
         except (LLMInvocationError, LLMUnavailableError) as exc:
-            reason = classify_llm_exception(exc)
+            status_label, reason = classify_llm_exception(exc)
             logger.warning("Metadata extraction LLM call failed (%s); falling back to deterministic extraction.", reason)
             self.last_run_meta = {
-                "gemini_status": reason,
+                "gemini_status": status_label,
                 "fallback_used": True,
-                "fallback_reason": str(exc),
+                "fallback_reason": reason,
             }
             return self._extract_deterministic(full_text, clauses, document_id, filename)
         except Exception as exc:
