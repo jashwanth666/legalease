@@ -3,6 +3,7 @@
 import json
 import logging
 from pathlib import Path
+import threading
 from typing import Any
 
 from backend.agents.classification_agent import ClassificationAgent
@@ -55,35 +56,37 @@ STAGE_PROGRESS: dict[str, int] = {
 }
 
 ALL_WORKFLOW_STAGES: list[str] = list(STAGE_PROGRESS.keys())
+_stage_progress_lock = threading.Lock()
 
 
 def record_stage_progress(document_id: str, stage_name: str) -> None:
     """Idempotently persist real-time workflow stage progress into SQLite."""
     if not document_id:
         return
-    session = db_module.SessionLocal()
-    try:
-        doc = session.query(Document).filter(Document.document_id == document_id).first()
-        if doc is not None:
-            doc.current_stage = stage_name
-            target_pct = STAGE_PROGRESS.get(stage_name, doc.progress_percent or 0)
-            if target_pct > (doc.progress_percent or 0):
-                doc.progress_percent = target_pct
+    with _stage_progress_lock:
+        session = db_module.SessionLocal()
+        try:
+            doc = session.query(Document).filter(Document.document_id == document_id).first()
+            if doc is not None:
+                doc.current_stage = stage_name
+                target_pct = STAGE_PROGRESS.get(stage_name, doc.progress_percent or 0)
+                if target_pct > (doc.progress_percent or 0):
+                    doc.progress_percent = target_pct
 
-            try:
-                completed = json.loads(doc.completed_stages_json or "[]")
-            except Exception:
-                completed = []
-            if stage_name not in completed:
-                completed.append(stage_name)
-            doc.completed_stages_json = json.dumps(completed)
-            if doc.processing_status in ("queued", "uploaded"):
-                doc.processing_status = "processing"
-            session.commit()
-    except Exception as exc:
-        logger.warning("Could not record stage progress for %s (%s): %s", document_id, stage_name, exc)
-    finally:
-        session.close()
+                try:
+                    completed = json.loads(doc.completed_stages_json or "[]")
+                except Exception:
+                    completed = []
+                if stage_name not in completed:
+                    completed.append(stage_name)
+                doc.completed_stages_json = json.dumps(completed)
+                if doc.processing_status in ("queued", "uploaded"):
+                    doc.processing_status = "processing"
+                session.commit()
+        except Exception as exc:
+            logger.warning("Could not record stage progress for %s (%s): %s", document_id, stage_name, exc)
+        finally:
+            session.close()
 
 
 def _resolve_runtime_paths(state: dict[str, Any]) -> dict[str, Any]:

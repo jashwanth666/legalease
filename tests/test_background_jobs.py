@@ -209,3 +209,32 @@ def test_stale_job_recovery_on_startup(tmp_path: Path):
             assert "interrupted by server restart" in recovered_doc.last_error.lower()
 
     app.dependency_overrides.clear()
+
+
+def test_parallel_stage_progress_recording_is_thread_safe(job_env):
+    """Concurrent parallel branch stage updates must not overwrite each other in completed_stages_json."""
+    import concurrent.futures
+    from backend.graph.nodes import record_stage_progress
+
+    client, _ = job_env
+    sample_pdf = Path(__file__).resolve().parent.parent / "data" / "sample_contracts" / "sample_nda.pdf"
+
+    with sample_pdf.open("rb") as f:
+        up = client.post("/api/upload", files={"file": ("parallel_stages.pdf", f, "application/pdf")})
+    assert up.status_code == 201
+    doc_id = up.json()["document_id"]
+
+    parallel_stages = [
+        "risk_assessment",
+        "template_comparison",
+        "missing_clause_detection",
+        "metadata_extraction",
+    ]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
+        futures = [executor.submit(record_stage_progress, doc_id, stage) for stage in parallel_stages]
+        for fut in futures:
+            fut.result()
+
+    status = client.get(f"/api/status/{doc_id}").json()
+    for stage in parallel_stages:
+        assert stage in status["completed_stages"]
