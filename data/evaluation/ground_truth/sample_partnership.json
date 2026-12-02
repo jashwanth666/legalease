@@ -1,0 +1,28 @@
+{
+  "case_id": "sample_partnership",
+  "contract_file": "sample_partnership.txt",
+  "contract_type": "Partnership Agreement",
+  "expected_detected_categories": [
+    "Definitions",
+    "Payment Terms",
+    "Confidentiality",
+    "Indemnification",
+    "Termination",
+    "Dispute Resolution",
+    "Jurisdiction"
+  ],
+  "expected_missing_categories": [
+    "Intellectual Property",
+    "Force Majeure"
+  ],
+  "expected_risk_keywords": [
+    "indemnif",
+    "terminat"
+  ],
+  "max_critical_findings": 3,
+  "expected_metadata": {
+    "effective_date": { "contains": "April 1, 2026" },
+    "governing_law_and_jurisdiction": { "contains": "Texas" },
+    "notice_period": { "contains": "30" }
+  }
+}

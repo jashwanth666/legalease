@@ -1,0 +1,25 @@
+{
+  "case_id": "sample_nda",
+  "contract_file": "sample_nda.txt",
+  "contract_type": "NDA",
+  "expected_detected_categories": [
+    "Definitions",
+    "Confidentiality",
+    "Termination",
+    "Jurisdiction"
+  ],
+  "expected_missing_categories": [
+    "Dispute Resolution"
+  ],
+  "expected_risk_keywords": [
+    "confidential",
+    "terminat"
+  ],
+  "max_critical_findings": 2,
+  "expected_metadata": {
+    "effective_date": { "contains": "January 15, 2026" },
+    "governing_law_and_jurisdiction": { "contains": "Delaware" },
+    "confidentiality_period": { "contains": "three" },
+    "notice_period": { "contains": "30" }
+  }
+}

@@ -1,0 +1,11 @@
+MUTUAL NON-DISCLOSURE AGREEMENT
+
+This Mutual Non-Disclosure Agreement ("Agreement") is entered into as of January 15, 2026 ("Effective Date"), by and between Acme Cloud Inc. ("Disclosing Party") and Horizon Legal Tech LLC ("Receiving Party").
+
+1. Definitions. "Confidential Information" means any non-public technical, financial, or business data disclosed by one party to the other in connection with evaluating a potential commercial relationship.
+
+2. Confidentiality Obligations. Receiving Party shall hold all Confidential Information in strict confidence for a period of three (3) years from disclosure and shall not disclose such information to any third party without prior written consent.
+
+3. Termination. Either party may terminate this Agreement upon thirty (30) days prior written notice. Confidentiality obligations survive termination for three (3) years.
+
+4. Governing Law and Jurisdiction. This Agreement shall be governed by and construed in accordance with the laws of the State of Delaware, and the parties submit to the exclusive jurisdiction of the courts located in Wilmington, Delaware.

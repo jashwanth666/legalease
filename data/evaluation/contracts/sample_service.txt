@@ -1,0 +1,17 @@
+MASTER BUSINESS SERVICES AGREEMENT
+
+This Master Business Services Agreement ("Agreement") is entered into as of February 10, 2026 ("Effective Date"), by and between Summit Retail Group ("Client") and Apex Managed Services Inc. ("Provider").
+
+1. Definitions. "Services" means the cloud infrastructure management and support deliverables set forth in Schedule A.
+
+2. Payment Terms. Client shall pay Provider $15,000 per month within thirty (30) days of invoice receipt. Late payments accrue interest at 1.5% per month.
+
+3. Warranties. Provider warrants that Services will be performed in a professional manner, and disclaims all other implied warranties.
+
+4. Limitation of Liability. Provider's aggregate liability under this Agreement shall not exceed the total fees paid by Client in the preceding six (6) months. Neither party shall be liable for indirect or consequential damages.
+
+5. Indemnification. Provider shall indemnify and hold Client harmless from third-party intellectual property infringement claims arising from Provider's software.
+
+6. Termination and Renewal. This Agreement has an initial term of one (1) year and automatically renews for successive one-year terms unless either party gives sixty (60) days prior written notice of non-renewal.
+
+7. Governing Law and Jurisdiction. This Agreement shall be governed by the laws of the State of New York, and disputes shall be resolved in New York County courts.

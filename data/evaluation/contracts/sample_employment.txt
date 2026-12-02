@@ -1,0 +1,17 @@
+EMPLOYMENT AGREEMENT
+
+This Employment Agreement ("Agreement") is made effective March 1, 2026 ("Effective Date"), between Northstar Analytics Corp. ("Employer") and Jordan Patel ("Employee").
+
+1. Definitions. "Company IP" means all inventions, software, designs, and work product conceived or developed by Employee during the term of employment.
+
+2. Compensation and Payment Terms. Employer shall pay Employee an annual base salary of $120,000, payable in equal bi-weekly installments less applicable tax withholdings.
+
+3. Confidentiality. Employee shall not disclose Employer's trade secrets or proprietary business information during or after employment.
+
+4. Intellectual Property. Employee hereby assigns to Employer all right, title, and interest in and to any Company IP created within the scope of employment.
+
+5. Non-Compete. For twelve (12) months following termination, Employee shall not work for any direct competitor within North America.
+
+6. Termination. Either party may terminate this Agreement with fourteen (14) days written notice, or immediately for cause.
+
+7. Governing Law and Jurisdiction. This Agreement is governed by the laws of the State of California, with exclusive venue in San Francisco County, California.

@@ -18,6 +18,7 @@ storage/vectorstore/*
 storage/*.db*
 storage/*.sqlite*
 outputs/reports/*
+outputs/evaluation/*
 
 # SQLite database & runtime journal files
 *.db

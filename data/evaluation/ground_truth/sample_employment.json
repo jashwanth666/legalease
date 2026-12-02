@@ -1,0 +1,27 @@
+{
+  "case_id": "sample_employment",
+  "contract_file": "sample_employment.txt",
+  "contract_type": "Employment Agreement",
+  "expected_detected_categories": [
+    "Definitions",
+    "Payment Terms",
+    "Confidentiality",
+    "Intellectual Property",
+    "Termination",
+    "Jurisdiction"
+  ],
+  "expected_missing_categories": [
+    "Data Protection",
+    "Dispute Resolution"
+  ],
+  "expected_risk_keywords": [
+    "compete",
+    "terminat"
+  ],
+  "max_critical_findings": 3,
+  "expected_metadata": {
+    "effective_date": { "contains": "March 1, 2026" },
+    "governing_law_and_jurisdiction": { "contains": "California" },
+    "notice_period": { "contains": "14" }
+  }
+}

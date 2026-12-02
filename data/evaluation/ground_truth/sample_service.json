@@ -1,0 +1,34 @@
+{
+  "case_id": "sample_service",
+  "contract_file": "sample_service.txt",
+  "contract_type": "Service Agreement",
+  "expected_detected_categories": [
+    "Definitions",
+    "Payment Terms",
+    "Warranties",
+    "Liability",
+    "Indemnification",
+    "Termination",
+    "Jurisdiction"
+  ],
+  "expected_missing_categories": [
+    "Intellectual Property",
+    "Confidentiality",
+    "Data Protection",
+    "Renewal",
+    "Dispute Resolution",
+    "Force Majeure"
+  ],
+  "expected_risk_keywords": [
+    "liability",
+    "indemnif",
+    "warrant",
+    "renew"
+  ],
+  "max_critical_findings": 4,
+  "expected_metadata": {
+    "effective_date": { "contains": "February 10, 2026" },
+    "governing_law_and_jurisdiction": { "contains": "New York" },
+    "notice_period": { "contains": "60" }
+  }
+}
