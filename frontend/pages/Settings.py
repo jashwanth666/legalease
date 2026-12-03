@@ -17,70 +17,170 @@ from frontend.utils.api_client import APIError, DEFAULT_API_BASE_URL
 client = get_api_client()
 health, docs, selected_id = render_sidebar_context(client)
 
-render_page_header(
-    title="Platform Settings",
-    subtitle="Configure API endpoints, inspect active AI engine telemetry, rebuild FAISS vector stores, and verify privacy controls.",
-    category="Administration",
-    active_doc_name=selected_id,
-)
+# ── Stitch Header: Enterprise Administration / Settings ───────────────────────
+_verified_health = st.session_state.get("settings_verified_health")
+_eff_health = _verified_health if _verified_health is not None else health
 
-# ── Stitch 2-Column Enterprise Administration Bento Overview ──────────────────
-_active_llm = (health.get("llm_model") or "Deterministic Fallback") if health else "Backend Offline"
-_llm_st = str((health.get("llm_status") if health else "unavailable") or "configured").lower()
-_llm_badge_bg = "#ECFDF5" if _llm_st in {"connected", "configured"} else "#FEF2F2"
-_llm_badge_fg = "#065F46" if _llm_st in {"connected", "configured"} else "#991B1B"
-_curr_user = st.session_state.get("user") or {}
-_u_role = str(_curr_user.get("role", "employee")).replace("_", " ").title()
-_u_tenant = str(_curr_user.get("tenant_id", "default_tenant"))
-_max_mb = (health or {}).get("max_upload_size_mb", "N/A")
-_rate_backend = (health or {}).get("rate_limiter_backend", "unknown")
-
-# Derive observed embedding backend from analyzed documents if available (no fabricated status)
-_observed_emb = next(
-    (d.get("embedding_backend") for d in docs if d.get("embedding_backend")),
-    None,
-)
-
-b1_l, b1_r = st.columns(2, gap="medium")
-with b1_l:
-    _h_ok = health is not None
-    _h_bg = "#ECFDF5" if _h_ok else "#FEF2F2"
-    _h_fg = "#065F46" if _h_ok else "#991B1B"
-    _h_txt = "Healthy · 200 OK" if _h_ok else "Offline"
+h_col_l, h_col_pill, h_col_btn = st.columns([3.2, 1.1, 1.35])
+with h_col_l:
+    st.markdown(
+        clean_html(
+            """
+            <div style="padding-bottom:0.25rem;">
+                <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#4F46E5; margin-bottom:0.2rem;">
+                    ENTERPRISE ADMINISTRATION &nbsp;/&nbsp; <span style="color:#4F46E5;">SETTINGS</span>
+                </div>
+                <h1 style="margin:0; font-size:1.65rem; font-weight:800; color:#111827; letter-spacing:-0.025em; line-height:1.15;">
+                    Settings &amp; System Administration
+                </h1>
+                <p style="margin:0.25rem 0 0 0; font-size:0.84rem; color:#6B7280;">
+                    Manage backend connectivity, AI provider routing, vector indexing, security posture, and workspace access.
+                </p>
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
+with h_col_pill:
+    _h_live = _eff_health is not None
+    _dot_c = "#16A34A" if _h_live else "#DC2626"
+    _pill_txt = "Backend Live" if _h_live else "Offline"
     st.markdown(
         clean_html(
             f"""
-            <div class="le-card" style="background:#FFFFFF; padding:1.25rem 1.35rem; margin-bottom:0.85rem;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
-                    <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; font-weight:700; color:#111827;">
-                        <span style="color:#4F46E5;">{LUCIDE_SVG['zap']}</span> Backend Health Status <span style="font-size:0.68rem; font-weight:600; color:#6B7280;">(Live)</span>
+            <div style="display:flex; justify-content:flex-end; align-items:center; padding-top:1.1rem;">
+                <span style="display:inline-flex; align-items:center; gap:0.4rem; background:#FFFFFF; border:1px solid #E5E7EB; border-radius:999px; padding:0.35rem 0.8rem; font-size:0.75rem; font-weight:600; color:#111827; box-shadow:0 1px 2px rgba(17,24,39,0.03);">
+                    <span style="width:7px; height:7px; border-radius:50%; background:{_dot_c}; display:inline-block;"></span>
+                    {_pill_txt}
+                </span>
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
+with h_col_btn:
+    st.markdown("<div style='height:0.95rem;'></div>", unsafe_allow_html=True)
+    if st.button("Verify Live Connectivity", type="primary", width="stretch", key="hdr_verify_conn_btn"):
+        with st.spinner("Probing backend & LLM provider..."):
+            try:
+                st.session_state["settings_verified_health"] = client.health(verify_llm=True)
+                st.rerun()
+            except APIError as exc:
+                st.error(f"Connectivity check failed: {exc.message}")
+
+st.markdown("<div style='border-bottom:1px solid #E5E7EB; margin:0.65rem 0 1.1rem 0;'></div>", unsafe_allow_html=True)
+
+# ── Stitch 2x2 Enterprise Administration Bento Grid ───────────────────────────
+_active_llm = (_eff_health.get("llm_model") or "Deterministic Fallback") if _eff_health else "Backend Offline"
+_llm_st = str((_eff_health.get("llm_status") if _eff_health else "unavailable") or "configured").lower()
+_groq_on = bool(_eff_health.get("groq_configured")) if _eff_health else False
+_gemini_on = bool(_eff_health.get("gemini_configured")) if _eff_health else False
+_curr_user = st.session_state.get("user") or {}
+_u_role = str(_curr_user.get("role", "employee")).replace("_", " ").title()
+_u_email = str(_curr_user.get("email", "N/A"))
+_u_tenant = str(_curr_user.get("tenant_id", "default_tenant"))
+_max_mb = (_eff_health or {}).get("max_upload_size_mb", 30)
+_rate_backend = (_eff_health or {}).get("rate_limiter_backend", "inmemory")
+_api_url = st.session_state.get("api_base_url", DEFAULT_API_BASE_URL)
+_analyzed_cnt = sum(1 for d in docs if d.get("processing_status") == "analyzed")
+_queue_cnt = sum(1 for d in docs if d.get("processing_status") in {"queued", "processing"})
+_observed_emb = next((d.get("embedding_backend") for d in docs if d.get("embedding_backend")), None)
+
+b1_l, b1_r = st.columns(2, gap="medium")
+with b1_l:
+    _h_ok = _eff_health is not None
+    _h_bg = "#ECFDF5" if _h_ok else "#FEF2F2"
+    _h_fg = "#065F46" if _h_ok else "#991B1B"
+    _h_txt = "All Systems Operational" if _h_ok else "Backend Offline"
+    _gw_status = str((_eff_health or {}).get("status", "offline")).upper()
+    _app_ver = (_eff_health or {}).get("version", "0.1.0")
+    st.markdown(
+        clean_html(
+            f"""
+            <div class="le-card" style="background:#FFFFFF; padding:1.35rem; margin-bottom:0.9rem; border-radius:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1rem;">
+                    <div>
+                        <div style="font-size:1rem; font-weight:700; color:#111827;">Backend Health Status</div>
+                        <div style="font-size:0.78rem; color:#6B7280; margin-top:0.15rem;">Real-time core infrastructure &amp; worker telemetry</div>
                     </div>
-                    <span style="font-size:0.72rem; font-weight:700; background:{_h_bg}; color:{_h_fg}; padding:0.2rem 0.6rem; border-radius:999px;">{_h_txt}</span>
+                    <span style="font-size:0.72rem; font-weight:700; background:{_h_bg}; color:{_h_fg}; padding:0.25rem 0.65rem; border-radius:999px;">&#8226; {_h_txt}</span>
                 </div>
-                <div style="font-size:0.8rem; color:#6B7280; line-height:1.5;">
-                    Service: <strong style="color:#111827;">{html.escape((health or {}).get('app', 'LegalEase'))}</strong> v<code>{html.escape((health or {}).get('version', '1.0'))}</code> &bull;
-                    Vault: <strong style="color:#111827;">{len(docs)}</strong> contracts &bull;
-                    Max Upload: <strong>{html.escape(str(_max_mb))} MB</strong>
+                <div style="display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:0.75rem; margin-bottom:0.9rem;">
+                    <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.85rem;">
+                        <div style="font-size:0.74rem; font-weight:600; color:#6B7280; margin-bottom:0.35rem;">API Gateway</div>
+                        <div style="font-size:1.15rem; font-weight:800; color:#111827;">{html.escape(_gw_status)}</div>
+                        <div style="font-size:0.72rem; color:#16A34A; font-weight:600; margin-top:0.2rem;">FastAPI v{html.escape(str(_app_ver))}</div>
+                    </div>
+                    <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.85rem;">
+                        <div style="font-size:0.74rem; font-weight:600; color:#6B7280; margin-bottom:0.35rem;">Document Vault</div>
+                        <div style="font-size:1.15rem; font-weight:800; color:#111827;">{len(docs)} docs</div>
+                        <div style="font-size:0.72rem; color:#6B7280; margin-top:0.2rem;">{_analyzed_cnt} analyzed · {_queue_cnt} active</div>
+                    </div>
+                    <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.85rem;">
+                        <div style="font-size:0.74rem; font-weight:600; color:#6B7280; margin-bottom:0.35rem;">Rate Limiter</div>
+                        <div style="font-size:1.15rem; font-weight:800; color:#111827;">{html.escape(str(_rate_backend))}</div>
+                        <div style="font-size:0.72rem; color:#0D9488; font-weight:600; margin-top:0.2rem;">Max upload {_max_mb} MB</div>
+                    </div>
+                </div>
+                <div style="background:#F8FAFC; border-radius:8px; padding:0.55rem 0.8rem; display:flex; justify-content:space-between; font-size:0.75rem; color:#6B7280;">
+                    <span>Endpoint: <code>{html.escape(_api_url)}</code></span>
+                    <span>Status: <strong>{html.escape(_gw_status)}</strong></span>
                 </div>
             </div>
             """
         ),
         unsafe_allow_html=True,
     )
+
 with b1_r:
+    _groq_badge = ("Connected" if _llm_st == "connected" and "groq" in _active_llm.lower() else ("Configured" if _groq_on else "Not Configured"))
+    _groq_bg = "#ECFDF5" if _groq_on else "#F3F4F6"
+    _groq_fg = "#065F46" if _groq_on else "#6B7280"
+    _gem_badge = ("Configured" if _gemini_on else "Not Configured")
+    _gem_bg = "#EEF2FF" if _gemini_on else "#F3F4F6"
+    _gem_fg = "#4F46E5" if _gemini_on else "#6B7280"
     st.markdown(
         clean_html(
             f"""
-            <div class="le-card" style="background:#FFFFFF; padding:1.25rem 1.35rem; margin-bottom:0.85rem;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
-                    <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; font-weight:700; color:#111827;">
-                        <span style="color:#0D9488;">{LUCIDE_SVG['shield_alert']}</span> Active LLM Provider <span style="font-size:0.68rem; font-weight:600; color:#6B7280;">(Live Config)</span>
+            <div class="le-card" style="background:#FFFFFF; padding:1.35rem; margin-bottom:0.9rem; border-radius:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1rem;">
+                    <div>
+                        <div style="font-size:1rem; font-weight:700; color:#111827;">Active LLM Provider</div>
+                        <div style="font-size:0.78rem; color:#6B7280; margin-top:0.15rem;">Primary inference routing &amp; deterministic fallback</div>
                     </div>
-                    <span style="font-size:0.72rem; font-weight:700; background:{_llm_badge_bg}; color:{_llm_badge_fg}; padding:0.2rem 0.6rem; border-radius:999px;">{html.escape(_llm_st.title())}</span>
+                    <span style="font-size:0.72rem; font-weight:700; background:#EEF2FF; color:#4F46E5; padding:0.25rem 0.65rem; border-radius:999px;">{html.escape(_llm_st.title())}</span>
                 </div>
-                <div style="font-size:0.8rem; color:#6B7280; line-height:1.5;">
-                    Engine: <strong style="color:#111827;">{html.escape(_active_llm)}</strong> &bull;
-                    Deterministic fallback available
+                <div style="display:flex; flex-direction:column; gap:0.6rem;">
+                    <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.7rem 0.85rem; display:flex; justify-content:space-between; align-items:center;">
+                        <div style="display:flex; align-items:center; gap:0.65rem;">
+                            <div style="width:32px; height:32px; border-radius:8px; background:#EEF2FF; color:#4F46E5; font-size:0.72rem; font-weight:800; display:flex; align-items:center; justify-content:center;">GQ</div>
+                            <div>
+                                <div style="font-size:0.84rem; font-weight:700; color:#111827;">Groq (Primary)</div>
+                                <div style="font-size:0.72rem; color:#6B7280;"><code>{html.escape(_active_llm if 'groq' in _active_llm.lower() else 'Groq API')}</code></div>
+                            </div>
+                        </div>
+                        <span style="font-size:0.72rem; font-weight:700; background:{_groq_bg}; color:{_groq_fg}; padding:0.2rem 0.6rem; border-radius:999px;">{_groq_badge}</span>
+                    </div>
+                    <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.7rem 0.85rem; display:flex; justify-content:space-between; align-items:center;">
+                        <div style="display:flex; align-items:center; gap:0.65rem;">
+                            <div style="width:32px; height:32px; border-radius:8px; background:#CCFBF1; color:#0D9488; font-size:0.72rem; font-weight:800; display:flex; align-items:center; justify-content:center;">GM</div>
+                            <div>
+                                <div style="font-size:0.84rem; font-weight:700; color:#111827;">Google Gemini (Secondary)</div>
+                                <div style="font-size:0.72rem; color:#6B7280;"><code>gemini-2.5-flash</code></div>
+                            </div>
+                        </div>
+                        <span style="font-size:0.72rem; font-weight:700; background:{_gem_bg}; color:{_gem_fg}; padding:0.2rem 0.6rem; border-radius:999px;">{_gem_badge}</span>
+                    </div>
+                    <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.7rem 0.85rem; display:flex; justify-content:space-between; align-items:center;">
+                        <div style="display:flex; align-items:center; gap:0.65rem;">
+                            <div style="width:32px; height:32px; border-radius:8px; background:#F3F4F6; color:#374151; font-size:0.72rem; font-weight:800; display:flex; align-items:center; justify-content:center;">DF</div>
+                            <div>
+                                <div style="font-size:0.84rem; font-weight:700; color:#111827;">Deterministic Fallback</div>
+                                <div style="font-size:0.72rem; color:#6B7280;">Rule-based regex &amp; weighted scoring</div>
+                            </div>
+                        </div>
+                        <span style="font-size:0.72rem; font-weight:700; background:#ECFDF5; color:#065F46; padding:0.2rem 0.6rem; border-radius:999px;">Standby Ready</span>
+                    </div>
                 </div>
             </div>
             """
@@ -91,39 +191,93 @@ with b1_r:
 b2_l, b2_r = st.columns(2, gap="medium")
 with b2_l:
     _emb_badge = html.escape(_observed_emb) if _observed_emb else "Architecture Spec"
-    _emb_badge_bg = "#ECFDF5" if _observed_emb else "#F3F4F6"
-    _emb_badge_fg = "#065F46" if _observed_emb else "#374151"
+    _emb_bg = "#ECFDF5" if _observed_emb else "#F3F4F6"
+    _emb_fg = "#065F46" if _observed_emb else "#374151"
     st.markdown(
         clean_html(
             f"""
-            <div class="le-card" style="background:#FFFFFF; padding:1.25rem 1.35rem; margin-bottom:1rem;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
-                    <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; font-weight:700; color:#111827;">
-                        <span style="color:#4F46E5;">{LUCIDE_SVG['file_stack']}</span> Embedding &amp; Vector Index
+            <div class="le-card" style="background:#FFFFFF; padding:1.35rem; margin-bottom:1rem; border-radius:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1rem;">
+                    <div>
+                        <div style="font-size:1rem; font-weight:700; color:#111827;">Embedding Model &amp; Vector Index Status</div>
+                        <div style="font-size:0.78rem; color:#6B7280; margin-top:0.15rem;">FAISS semantic retrieval &amp; clause indexing</div>
                     </div>
-                    <span style="font-size:0.72rem; font-weight:700; background:{_emb_badge_bg}; color:{_emb_badge_fg}; padding:0.2rem 0.6rem; border-radius:999px;">{_emb_badge}</span>
+                    <span style="font-size:0.72rem; font-weight:700; background:{_emb_bg}; color:{_emb_fg}; padding:0.25rem 0.65rem; border-radius:999px;">{_emb_badge}</span>
                 </div>
-                <div style="font-size:0.8rem; color:#6B7280; line-height:1.5;">
-                    Configured: <code>all-MiniLM-L6-v2</code> / FAISS &bull; Run rebuild in <em>FAISS Vector Index</em> tab to verify
+                <div style="display:flex; align-items:center; gap:1rem; margin-bottom:0.85rem;">
+                    <div style="flex-shrink:0;">
+                        <svg width="96" height="96" viewBox="0 0 100 100">
+                            <circle cx="50" cy="50" r="38" fill="none" stroke="#EEF2FF" stroke-width="10"/>
+                            <circle cx="50" cy="50" r="38" fill="none" stroke="#4F46E5" stroke-width="10" stroke-dasharray="195 240" stroke-linecap="round" transform="rotate(-90 50 50)"/>
+                            <text x="50" y="48" text-anchor="middle" font-size="16" font-weight="800" fill="#111827">384d</text>
+                            <text x="50" y="63" text-anchor="middle" font-size="9" font-weight="600" fill="#6B7280">FAISS</text>
+                        </svg>
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.6rem; flex:1;">
+                        <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.65rem;">
+                            <div style="font-size:0.66rem; font-weight:700; text-transform:uppercase; color:#6B7280;">Embedding Model</div>
+                            <div style="font-size:0.8rem; font-weight:700; color:#111827; margin-top:0.15rem;"><code>all-MiniLM-L6-v2</code></div>
+                        </div>
+                        <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.65rem;">
+                            <div style="font-size:0.66rem; font-weight:700; text-transform:uppercase; color:#6B7280;">Observed Backend</div>
+                            <div style="font-size:0.8rem; font-weight:700; color:#111827; margin-top:0.15rem;">{html.escape(_observed_emb or 'Not probed yet')}</div>
+                        </div>
+                        <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.65rem;">
+                            <div style="font-size:0.66rem; font-weight:700; text-transform:uppercase; color:#6B7280;">Index Engine</div>
+                            <div style="font-size:0.8rem; font-weight:700; color:#111827; margin-top:0.15rem;">FAISS Flat / L2</div>
+                        </div>
+                        <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.65rem;">
+                            <div style="font-size:0.66rem; font-weight:700; text-transform:uppercase; color:#6B7280;">Template Source</div>
+                            <div style="font-size:0.8rem; font-weight:700; color:#111827; margin-top:0.15rem;"><code>reference_templates/</code></div>
+                        </div>
+                    </div>
+                </div>
+                <div style="font-size:0.74rem; color:#6B7280; border-top:1px solid #F3F4F6; padding-top:0.55rem;">
+                    Use the <em>FAISS Vector Index</em> tab below to rebuild and verify live vector counts.
                 </div>
             </div>
             """
         ),
         unsafe_allow_html=True,
     )
+
 with b2_r:
     st.markdown(
         clean_html(
             f"""
-            <div class="le-card" style="background:#FFFFFF; padding:1.25rem 1.35rem; margin-bottom:1rem;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
-                    <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; font-weight:700; color:#111827;">
-                        <span style="color:#0D9488;">{LUCIDE_SVG['check_circle']}</span> Session &amp; Security Architecture
+            <div class="le-card" style="background:#FFFFFF; padding:1.35rem; margin-bottom:1rem; border-radius:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1rem;">
+                    <div>
+                        <div style="font-size:1rem; font-weight:700; color:#111827;">Security Posture Summary</div>
+                        <div style="font-size:0.78rem; color:#6B7280; margin-top:0.15rem;">Authentication, tenant isolation &amp; data governance</div>
                     </div>
-                    <span style="font-size:0.72rem; font-weight:700; background:#EEF2FF; color:#4F46E5; padding:0.2rem 0.6rem; border-radius:999px;">{html.escape(_u_role)}</span>
+                    <span style="font-size:0.72rem; font-weight:700; background:#ECFDF5; color:#065F46; padding:0.25rem 0.65rem; border-radius:999px;">{html.escape(_u_role)}</span>
                 </div>
-                <div style="font-size:0.8rem; color:#6B7280; line-height:1.5;">
-                    Tenant: <code>{html.escape(_u_tenant)}</code> &bull; Limiter: <code>{html.escape(str(_rate_backend))}</code> &bull; Auth: HS256 JWT + Argon2id
+                <div style="display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:0.6rem;">
+                    <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.7rem;">
+                        <div style="font-size:0.76rem; font-weight:700; color:#111827;">JWT Auth</div>
+                        <div style="font-size:0.72rem; color:#0D9488; font-weight:600; margin-top:0.2rem;">HS256 Active</div>
+                    </div>
+                    <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.7rem;">
+                        <div style="font-size:0.76rem; font-weight:700; color:#111827;">Password Hash</div>
+                        <div style="font-size:0.72rem; color:#0D9488; font-weight:600; margin-top:0.2rem;">Argon2id</div>
+                    </div>
+                    <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.7rem;">
+                        <div style="font-size:0.76rem; font-weight:700; color:#111827;">Tenant Scope</div>
+                        <div style="font-size:0.72rem; color:#4F46E5; font-weight:600; margin-top:0.2rem;">Strict Isolation</div>
+                    </div>
+                    <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.7rem;">
+                        <div style="font-size:0.76rem; font-weight:700; color:#111827;">Rate Limiter</div>
+                        <div style="font-size:0.72rem; color:#6B7280; font-weight:600; margin-top:0.2rem;">{html.escape(str(_rate_backend))}</div>
+                    </div>
+                    <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.7rem;">
+                        <div style="font-size:0.76rem; font-weight:700; color:#111827;">RBAC Role</div>
+                        <div style="font-size:0.72rem; color:#6B7280; font-weight:600; margin-top:0.2rem;">{html.escape(_u_role)}</div>
+                    </div>
+                    <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-radius:10px; padding:0.7rem;">
+                        <div style="font-size:0.76rem; font-weight:700; color:#111827;">Session User</div>
+                        <div style="font-size:0.72rem; color:#6B7280; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:0.2rem;">{html.escape(_u_email)}</div>
+                    </div>
                 </div>
             </div>
             """

@@ -42,12 +42,33 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
         in_progress_docs = []
 
     analysis_in_progress = len(in_progress_docs) > 0
+    upload_in_progress = bool(st.session_state.get("upload_in_progress", False))
+    uploader_nonce = int(st.session_state.get("uploader_nonce", 0))
+
     if analysis_in_progress:
         active_job = in_progress_docs[0]
         st.warning(
             f"Analysis is currently running for **{active_job.get('filename', 'Contract')}** "
             f"(`{active_job.get('document_id', '')}`). New uploads are paused until the current file finishes."
         )
+
+    # Show persistent popup + toast confirmation after an upload finishes updating the vault
+    popup_info = st.session_state.get("upload_success_popup")
+    if popup_info and not upload_in_progress:
+        st.toast(
+            f"{popup_info['filename']} is updated to vault ({popup_info['document_id']}).",
+            icon=":material/check_circle:",
+        )
+        pop_msg, pop_btn = st.columns([4.5, 1.0])
+        with pop_msg:
+            st.success(
+                f"**{popup_info['filename']}** (`{popup_info['document_id']}`) is updated to the vault "
+                f"— {popup_info['summary']}. You can now upload the next file."
+            )
+        with pop_btn:
+            if st.button("Dismiss", key="dismiss_upload_popup", width="stretch"):
+                st.session_state.pop("upload_success_popup", None)
+                st.rerun()
 
     last_upload = st.session_state.get("last_upload_response")
     selected_id = st.session_state.get("selected_document_id")
@@ -106,11 +127,74 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
             type=["pdf", "docx"],
             help=f"Upload standard PDF or DOCX agreements. File size limit is {max_upload_mb} MB.",
             label_visibility="collapsed",
-            disabled=analysis_in_progress,
+            key=f"contract_file_uploader_{uploader_nonce}",
+            disabled=analysis_in_progress or upload_in_progress,
         )
 
+        # If a user selects a new file, clear any old upload confirmation banner
+        if uploaded_file is not None and st.session_state.get("upload_success_popup"):
+            st.session_state.pop("upload_success_popup", None)
+
     with col_staged:
-        if uploaded_file is not None and not analysis_in_progress:
+        if upload_in_progress and st.session_state.get("pending_upload_file"):
+            pending = st.session_state["pending_upload_file"]
+            st.markdown(
+                _clean_html(
+                    f"""
+                    <div style="background:#FFFFFF; border:1px solid #C7D2FE; border-radius:14px; padding:1.25rem; box-shadow:0 1px 3px rgba(79,70,229,0.08); margin-bottom:0.75rem;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+                            <span style="font-size:0.72rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:#4F46E5;">UPLOADING TO VAULT</span>
+                            <span style="background:#EEF2FF; color:#4F46E5; border:1px solid #C7D2FE; padding:0.18rem 0.6rem; border-radius:999px; font-size:0.72rem; font-weight:700;">Buffering...</span>
+                        </div>
+                        <div style="font-size:0.9rem; font-weight:700; color:#111827; margin-bottom:0.35rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                            {html.escape(pending['name'])}
+                        </div>
+                        <div style="font-size:0.78rem; color:#6B7280;">
+                            Please wait while this file is validated, indexed, and updated to the vault before uploading the next file.
+                        </div>
+                    </div>
+                    """
+                ),
+                unsafe_allow_html=True,
+            )
+            buf_bar = st.progress(30, text=f"Buffering & uploading {pending['name']} to vault...")
+            try:
+                resp = client.upload_document(
+                    filename=pending["name"],
+                    content=pending["bytes"],
+                    content_type=pending["type"],
+                )
+                buf_bar.progress(100, text=f"{resp['filename']} updated to vault.")
+                loc_summary = (
+                    f"{resp['page_count']} pages indexed"
+                    if resp["file_type"] == "pdf"
+                    else "DOCX paragraphs indexed"
+                )
+                st.session_state["selected_document_id"] = resp["document_id"]
+                st.session_state["last_upload_response"] = resp
+                st.session_state["upload_success_popup"] = {
+                    "filename": resp["filename"],
+                    "document_id": resp["document_id"],
+                    "summary": loc_summary,
+                }
+                st.session_state["uploader_nonce"] = uploader_nonce + 1
+                st.session_state.pop("sidebar_active_contract", None)
+                st.session_state.pop("pending_upload_file", None)
+                st.session_state["upload_in_progress"] = False
+                st.rerun()
+            except APIError as exc:
+                buf_bar.empty()
+                st.session_state.pop("pending_upload_file", None)
+                st.session_state["upload_in_progress"] = False
+                if exc.status_code == 401 or "does not exist" in str(exc.message).lower():
+                    st.session_state.pop("auth_token", None)
+                    st.session_state.pop("user", None)
+                    st.session_state.pop("selected_document_id", None)
+                    client.set_token(None)
+                    st.rerun()
+                st.error(f"Upload failed: {exc.message}")
+
+        elif uploaded_file is not None and not analysis_in_progress:
             raw_bytes = uploaded_file.getvalue()
             ext = uploaded_file.name.rsplit(".", 1)[-1].upper() if "." in uploaded_file.name else "UNKNOWN"
             now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -175,33 +259,16 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
                 "Confirm & Upload Contract to Vault",
                 type="primary",
                 width="stretch",
-                disabled=(not precheck_ok) or analysis_in_progress,
+                disabled=(not precheck_ok) or analysis_in_progress or upload_in_progress,
             ):
-                with st.spinner("Extracting text layers, checking integrity, and indexing document..."):
-                    try:
-                        resp = client.upload_document(
-                            filename=uploaded_file.name,
-                            content=raw_bytes,
-                            content_type=uploaded_file.type or "application/octet-stream",
-                        )
-                        st.session_state["selected_document_id"] = resp["document_id"]
-                        st.session_state["last_upload_response"] = resp
-                        st.session_state.pop("sidebar_active_contract", None)
-                        loc_summary = (
-                            f"{resp['page_count']} pages indexed"
-                            if resp["file_type"] == "pdf"
-                            else "DOCX paragraphs indexed"
-                        )
-                        st.success(f"Uploaded **{resp['filename']}** (`{resp['document_id']}`) — {loc_summary}.")
-                        st.rerun()
-                    except APIError as exc:
-                        if exc.status_code == 401 or "does not exist" in str(exc.message).lower():
-                            st.session_state.pop("auth_token", None)
-                            st.session_state.pop("user", None)
-                            st.session_state.pop("selected_document_id", None)
-                            client.set_token(None)
-                            st.rerun()
-                        st.error(f"Upload failed: {exc.message}")
+                st.session_state["pending_upload_file"] = {
+                    "name": uploaded_file.name,
+                    "bytes": raw_bytes,
+                    "type": uploaded_file.type or "application/octet-stream",
+                }
+                st.session_state["upload_in_progress"] = True
+                st.session_state.pop("upload_success_popup", None)
+                st.rerun()
 
         elif doc:
             status_colors = {

@@ -162,75 +162,137 @@ if doc.get("last_error"):
     st.error(f"Last analysis execution error: {doc['last_error']}")
 
 # Analysis Launch / Retry Actions & Real-Time Background Progress
-if proc_status in ("queued", "processing"):
+_tracking_id = st.session_state.get("analysis_tracking_doc_id")
+_just_launched = bool(st.session_state.get("analysis_just_launched")) and _tracking_id == selected_id
+_is_running = proc_status in ("queued", "processing") or (_just_launched and proc_status == "uploaded")
+
+# Completion popup when tracked analysis finishes
+if _tracking_id == selected_id and proc_status in ("analyzed", "partially_analyzed"):
+    st.session_state.pop("analysis_tracking_doc_id", None)
+    st.session_state.pop("analysis_just_launched", None)
+    st.session_state["analysis_complete_popup"] = {
+        "filename": doc["filename"],
+        "document_id": selected_id,
+    }
+elif _tracking_id == selected_id and proc_status == "failed":
+    st.session_state.pop("analysis_tracking_doc_id", None)
+    st.session_state.pop("analysis_just_launched", None)
+
+_done_popup = st.session_state.get("analysis_complete_popup")
+if _done_popup and _done_popup.get("document_id") == selected_id and not _is_running:
+    st.toast(
+        f"AI analysis complete for {_done_popup['filename']} ({selected_id}).",
+        icon=":material/check_circle:",
+    )
+    _p_col1, _p_col2 = st.columns([4.5, 1.0])
+    with _p_col1:
+        st.success(
+            f"Analysis completed for **{_done_popup['filename']}** (`{selected_id}`). "
+            "Executive summary, classified clauses, and risk scores are ready."
+        )
+    with _p_col2:
+        if st.button("Dismiss", key="dismiss_analysis_popup", width="stretch"):
+            st.session_state.pop("analysis_complete_popup", None)
+            st.rerun()
+
+if _is_running:
     try:
         status_info = client.get_status(selected_id)
         current_stage = status_info.get("current_stage", "processing")
-        stage_label = status_info.get("stage_label", "Analyzing contract...")
-        progress_pct = status_info.get("progress_percent", 10)
+        stage_label = status_info.get("stage_label") or status_info.get("stage") or "Initializing AI pipeline..."
+        progress_pct = max(5, min(100, int(float(status_info.get("progress_percent") or 10))))
         completed_stages = status_info.get("completed_stages", [])
         pending_stages = status_info.get("pending_stages", [])
+        live_proc = status_info.get("processing_status", proc_status)
+
+        if live_proc in ("analyzed", "partially_analyzed"):
+            st.session_state.pop("analysis_tracking_doc_id", None)
+            st.session_state.pop("analysis_just_launched", None)
+            st.session_state["analysis_complete_popup"] = {
+                "filename": doc["filename"],
+                "document_id": selected_id,
+            }
+            st.rerun()
+        elif live_proc == "failed":
+            st.session_state.pop("analysis_tracking_doc_id", None)
+            st.session_state.pop("analysis_just_launched", None)
+            st.rerun()
 
         st.markdown(
             _clean_html(
                 f"""
-                <div class="le-card" style="border-left: 4px solid #356AE6; background:#F8FAFC; padding:1.25rem; margin-bottom:1.25rem;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.6rem; flex-wrap:wrap; gap:0.5rem;">
+                <div class="le-card" style="border-left:4px solid #4F46E5; background:#FFFFFF; padding:1.25rem; margin-bottom:0.85rem;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; flex-wrap:wrap; gap:0.5rem;">
                         <div>
-                            <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:#356AE6; letter-spacing:0.06em;">
-                                ⚡ Background Analysis Running
+                            <span style="font-size:0.72rem; font-weight:700; text-transform:uppercase; color:#4F46E5; letter-spacing:0.06em;">
+                                AI PIPELINE BUFFERING &amp; PROCESSING
                             </span>
-                            <div style="font-size:1.15rem; font-weight:800; color:#101B35;">
+                            <div style="font-size:1.12rem; font-weight:800; color:#111827; margin-top:0.15rem;">
                                 {html.escape(stage_label)}
                             </div>
                         </div>
-                        <div style="font-size:1.3rem; font-weight:800; color:#356AE6;">
-                            {progress_pct}%
+                        <div style="display:flex; align-items:center; gap:0.6rem;">
+                            <span style="background:#EEF2FF; color:#4F46E5; border:1px solid #C7D2FE; padding:0.2rem 0.6rem; border-radius:999px; font-size:0.72rem; font-weight:700;">
+                                Live Progress
+                            </span>
+                            <span style="font-size:1.3rem; font-weight:800; color:#4F46E5;">
+                                {progress_pct}%
+                            </span>
                         </div>
+                    </div>
+                    <div style="font-size:0.78rem; color:#6B7280;">
+                        Current stage: <code>{html.escape(str(current_stage))}</code> &bull; Please wait while clauses, risks, and comparisons are computed.
                     </div>
                 </div>
                 """
             ),
             unsafe_allow_html=True,
         )
-        st.progress(progress_pct / 100.0)
+        st.progress(progress_pct / 100.0, text=f"{stage_label} ({progress_pct}%)")
 
         with st.expander(
-            f"View Execution Graph Stages ({len(completed_stages)} complete, {len(pending_stages)} remaining)",
+            f"Execution Graph Stages ({len(completed_stages)} complete, {len(pending_stages)} remaining)",
             expanded=True,
         ):
             col_comp, col_pend = st.columns(2)
             with col_comp:
-                st.markdown("<strong style='font-size:0.82rem; color:#16A36A;'>✅ Completed Stages</strong>", unsafe_allow_html=True)
+                st.markdown("<strong style='font-size:0.82rem; color:#0D9488;'>Completed Stages</strong>", unsafe_allow_html=True)
                 if completed_stages:
                     for s in completed_stages:
-                        st.markdown(f"<span style='font-size:0.8rem; color:#172033;'>• {html.escape(s.replace('_', ' ').title())}</span>", unsafe_allow_html=True)
+                        st.markdown(f"<span style='font-size:0.8rem; color:#111827;'>&#10003; {html.escape(s.replace('_', ' ').title())}</span>", unsafe_allow_html=True)
                 else:
                     st.caption("Initializing pipeline...")
             with col_pend:
-                st.markdown("<strong style='font-size:0.82rem; color:#748094;'>⏳ Pending Stages</strong>", unsafe_allow_html=True)
+                st.markdown("<strong style='font-size:0.82rem; color:#6B7280;'>Pending Stages</strong>", unsafe_allow_html=True)
                 if pending_stages:
                     for s in pending_stages:
-                        st.markdown(f"<span style='font-size:0.8rem; color:#748094;'>• {html.escape(s.replace('_', ' ').title())}</span>", unsafe_allow_html=True)
+                        st.markdown(f"<span style='font-size:0.8rem; color:#6B7280;'>&bull; {html.escape(s.replace('_', ' ').title())}</span>", unsafe_allow_html=True)
                 else:
-                    st.caption("All stages completed.")
+                    st.caption("Finalizing results...")
 
         import time
-        time.sleep(2)
+        time.sleep(1.5)
         st.rerun()
     except APIError as exc:
+        st.session_state.pop("analysis_tracking_doc_id", None)
+        st.session_state.pop("analysis_just_launched", None)
         st.error(exc.message)
 elif proc_status != "analyzed":
     if doc.get("ocr_required"):
-        st.warning("⚠️ This PDF contains no selectable digital text. Optical Character Recognition (OCR) is required.")
+        st.warning("This PDF contains no selectable digital text. Optical Character Recognition (OCR) is required.")
     else:
         st.info("This agreement is ingested but has not yet completed full AI analysis. Click below to start the pipeline.")
         btn_txt = "Retry Analysis" if proc_status in {"failed", "partially_analyzed"} else "Launch Full AI Analysis"
-        if st.button(btn_txt, type="primary"):
+        if st.button(btn_txt, type="primary", key=f"launch_ai_btn_{selected_id}"):
             try:
+                st.session_state["analysis_tracking_doc_id"] = selected_id
+                st.session_state["analysis_just_launched"] = True
+                st.session_state.pop("analysis_complete_popup", None)
                 client.analyze_document(selected_id, wait=False)
                 st.rerun()
             except APIError as exc:
+                st.session_state.pop("analysis_tracking_doc_id", None)
+                st.session_state.pop("analysis_just_launched", None)
                 st.error(exc.message)
 
 # Direct Shortcut to Detailed Risk Assessment
