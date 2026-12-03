@@ -30,7 +30,7 @@ COMMAND_CENTER_CSS = """
     gap: 1rem;
     padding-bottom: 0.9rem;
     margin-bottom: 1rem;
-    border-bottom: 1px solid #E2E8F0;
+    border-bottom: 1px solid #E5E7EB;
 }
 
 .le-cc-breadcrumb {
@@ -38,19 +38,19 @@ COMMAND_CENTER_CSS = """
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #718096;
+    color: #6B7280;
     margin-bottom: 0.2rem;
 }
 
 .le-cc-breadcrumb span {
-    color: #356AE6;
+    color: #4F46E5;
 }
 
 .le-cc-title {
     margin: 0;
     font-size: 1.45rem;
     font-weight: 800;
-    color: #101B35;
+    color: #111827;
     letter-spacing: -0.025em;
     line-height: 1.15;
 }
@@ -58,7 +58,7 @@ COMMAND_CENTER_CSS = """
 .le-cc-subtitle {
     margin: 0.2rem 0 0 0;
     font-size: 0.84rem;
-    color: #718096;
+    color: #6B7280;
 }
 
 .le-cc-status-pill {
@@ -67,7 +67,7 @@ COMMAND_CENTER_CSS = """
     gap: 0.45rem;
     font-size: 0.74rem;
     font-weight: 600;
-    color: #172033;
+    color: #111827;
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
     border-radius: 999px;

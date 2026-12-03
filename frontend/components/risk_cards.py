@@ -63,15 +63,17 @@ def render_kpi_card(
     safe_sub = html.escape(str(subtitle))
     trend_html = f"<span style='color:{accent}; font-weight:700;'>{html.escape(trend)}</span> " if trend else ""
 
+    val_style = "font-size:1.12rem; white-space:normal; line-height:1.25;" if len(str(value)) > 12 else ""
+
     card_html = f"""
     <div class="le-kpi-card" style="border-top: 3px solid {accent};">
         <div class="le-kpi-header">
             <span class="le-kpi-label">{safe_label}</span>
-            <div class="le-kpi-icon-wrap" style="background:{accent}15; color:{accent};">
+            <div class="le-kpi-icon-wrap" style="background:{accent}15; color:{accent}; font-size:0.75rem; font-weight:700;">
                 {icon}
             </div>
         </div>
-        <div class="le-kpi-value">{safe_val}</div>
+        <div class="le-kpi-value" style="{val_style}">{safe_val}</div>
         <div class="le-kpi-subtitle">
             {trend_html}{safe_sub}
         </div>

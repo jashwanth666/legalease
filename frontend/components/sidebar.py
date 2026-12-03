@@ -11,35 +11,36 @@ CUSTOM_CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 :root {
-    --le-navy: #101B35;
-    --le-navy-dark: #0B1325;
-    --le-navy-light: #172642;
-    --le-blue: #356AE6;
-    --le-blue-hover: #2655C4;
-    --le-blue-subtle: #EDF3FF;
-    --le-bg: #F7F9FC;
+    --le-navy: #111827;
+    --le-navy-dark: #0B0F19;
+    --le-navy-light: #1F2937;
+    --le-blue: #4F46E5;
+    --le-blue-hover: #4338CA;
+    --le-blue-subtle: #EEF2FF;
+    --le-teal: #0D9488;
+    --le-bg: #F7F8FA;
     --le-card: #FFFFFF;
-    --le-text-primary: #172033;
-    --le-text-secondary: #748094;
-    --le-text-muted: #94A3B8;
-    --le-border: #E6EAF0;
-    --le-border-light: #F1F4F9;
-    --le-success: #16A36A;
+    --le-text-primary: #111827;
+    --le-text-secondary: #6B7280;
+    --le-text-muted: #9CA3AF;
+    --le-border: #E5E7EB;
+    --le-border-light: #F3F4F6;
+    --le-success: #16A34A;
     --le-success-bg: #ECFDF5;
-    --le-warning: #E69A32;
+    --le-warning: #D97706;
     --le-warning-bg: #FFFBEB;
-    --le-high: #E87536;
+    --le-high: #EA580C;
     --le-high-bg: #FFF7ED;
-    --le-critical: #DC4545;
+    --le-critical: #DC2626;
     --le-critical-bg: #FEF2F2;
-    --le-purple: #8B5CF6;
-    --le-purple-bg: #F5F3FF;
+    --le-purple: #6366F1;
+    --le-purple-bg: #EEF2FF;
     --le-radius-sm: 8px;
     --le-radius-md: 12px;
     --le-radius-lg: 16px;
-    --le-shadow-xs: 0 1px 2px rgba(16, 27, 53, 0.04);
-    --le-shadow-sm: 0 2px 8px rgba(16, 27, 53, 0.05);
-    --le-shadow-md: 0 4px 16px rgba(16, 27, 53, 0.08);
+    --le-shadow-xs: 0 1px 2px rgba(17, 24, 39, 0.04);
+    --le-shadow-sm: 0 2px 8px rgba(17, 24, 39, 0.05);
+    --le-shadow-md: 0 4px 16px rgba(17, 24, 39, 0.08);
 }
 
 /* Global Font & App Reset */
@@ -76,13 +77,13 @@ header[data-testid="stHeader"] {
 }
 .stDeployButton { display: none; }
 
-/* Sidebar Premium Deep Navy Styling */
+/* Sidebar Premium Dark Slate Styling */
 [data-testid="stSidebar"] {
-    background-color: #101B35 !important;
+    background-color: #111827 !important;
     border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
-    box-shadow: 2px 0 12px rgba(11, 19, 37, 0.12);
-    width: 268px !important;
-    min-width: 268px !important;
+    box-shadow: 2px 0 12px rgba(17, 24, 39, 0.14);
+    width: 278px !important;
+    min-width: 278px !important;
     transition: width 0.2s ease, min-width 0.2s ease !important;
 }
 
@@ -140,8 +141,8 @@ header[data-testid="stHeader"] {
 
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"],
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] div {
-    background-color: #162444 !important;
-    border-color: rgba(255, 255, 255, 0.14) !important;
+    background-color: #1F2937 !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
     border-radius: 10px !important;
     color: #F8FAFC !important;
     transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
@@ -149,18 +150,17 @@ header[data-testid="stHeader"] {
 
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"]:hover,
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] > div:hover {
-    border-color: rgba(53, 106, 230, 0.65) !important;
+    border-color: rgba(79, 70, 229, 0.7) !important;
 }
 
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"]:focus-within,
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] > div:focus-within {
-    border-color: #356AE6 !important;
-    box-shadow: 0 0 0 2px rgba(53, 106, 230, 0.25) !important;
+    border-color: #4F46E5 !important;
+    box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.25) !important;
 }
 
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] * {
     color: #F8FAFC !important;
-    background-color: transparent !important;
     text-overflow: ellipsis !important;
     overflow: hidden !important;
     white-space: nowrap !important;
@@ -200,17 +200,17 @@ header[data-testid="stHeader"] {
 }
 
 [data-testid="stSidebarNav"] li a {
-    height: 48px !important;
-    min-height: 48px !important;
+    height: 46px !important;
+    min-height: 46px !important;
     border-radius: 10px !important;
-    padding: 0 14px !important;
-    margin: 3px 10px !important;
+    padding: 0 12px !important;
+    margin: 3px 8px !important;
     display: flex !important;
     align-items: center !important;
-    gap: 12px !important;
+    gap: 10px !important;
     color: #A5B1C5 !important;
     font-weight: 500 !important;
-    font-size: 0.88rem !important;
+    font-size: 0.85rem !important;
     border-left: 3px solid transparent !important;
     transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease !important;
     position: relative !important;
@@ -251,8 +251,8 @@ header[data-testid="stHeader"] {
 }
 
 [data-testid="stSidebarNav"] li a[aria-current="page"] {
-    background-color: #1C315D !important;
-    border-left: 3px solid #356AE6 !important;
+    background-color: rgba(79, 70, 229, 0.22) !important;
+    border-left: 3px solid #4F46E5 !important;
     color: #FFFFFF !important;
     font-weight: 600 !important;
 }
@@ -571,14 +571,14 @@ header[data-testid="stHeader"] {
 .le-sidebar-logo-icon {
     width: 38px;
     height: 38px;
-    background: linear-gradient(135deg, #356AE6 0%, #172642 100%);
+    background: linear-gradient(135deg, #4F46E5 0%, #0D9488 100%);
     border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
     color: #FFFFFF;
     font-size: 1.25rem;
-    box-shadow: 0 4px 10px rgba(53, 106, 230, 0.35);
+    box-shadow: 0 4px 10px rgba(79, 70, 229, 0.35);
 }
 
 .le-sidebar-title {
@@ -701,18 +701,38 @@ header[data-testid="stHeader"] {
     padding-bottom: 2px;
 }
 
+.stTabs [data-baseweb="tab-list"] {
+    gap: 4px;
+    background: #EEF2F6;
+    padding: 5px 8px 0 8px;
+    border-radius: 10px 10px 0 0;
+    border-bottom: 1px solid var(--le-border);
+}
+
 .stTabs [data-baseweb="tab"] {
-    border-radius: var(--le-radius-sm) var(--le-radius-sm) 0 0;
+    border-radius: 8px 8px 0 0;
     padding: 8px 16px;
     font-weight: 600;
-    font-size: 0.88rem;
+    font-size: 0.85rem;
     color: var(--le-text-secondary);
+    transition: color 0.15s ease, background-color 0.15s ease;
 }
 
 .stTabs [aria-selected="true"] {
     background-color: #FFFFFF !important;
     color: var(--le-blue) !important;
     border-bottom: 2px solid var(--le-blue) !important;
+    box-shadow: 0 -1px 3px rgba(15, 23, 42, 0.04);
+}
+
+/* Stitch Verification Banner */
+.le-verification-banner {
+    background: linear-gradient(90deg, rgba(53, 106, 230, 0.07) 0%, rgba(16, 185, 129, 0.08) 55%, rgba(53, 106, 230, 0.04) 100%);
+    border: 1px solid #DDE5F2;
+    border-radius: 12px;
+    padding: 0.9rem 1.2rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 /* Buttons */
@@ -972,7 +992,7 @@ def render_sidebar_context(client: LegalEaseAPIClient) -> tuple[dict | None, lis
         )
 
         if st.session_state.get("auth_token"):
-            if st.button("Sign Out", key="sidebar_logout_btn", use_container_width=True):
+            if st.button("Sign Out", key="sidebar_logout_btn", width="stretch"):
                 st.session_state.pop("auth_token", None)
                 st.session_state.pop("user", None)
                 st.session_state.pop("selected_document_id", None)

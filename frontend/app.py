@@ -49,7 +49,7 @@ header[data-testid="stHeader"] {
 .le-brand-panel {
     position: relative;
     overflow: hidden;
-    background: linear-gradient(155deg, #0B1325 0%, #101B35 58%, #172B59 100%);
+    background: linear-gradient(155deg, #0B0F19 0%, #111827 58%, #1E1B4B 100%);
     border-radius: 16px;
     padding: 2.6rem 2.4rem;
     color: #F8FAFC;
@@ -227,7 +227,7 @@ div[data-baseweb="input"] {
 }
 
 div[data-baseweb="input"]:focus-within {
-    border-color: #356AE6 !important;
+    border-color: #4F46E5 !important;
     box-shadow: 0 0 0 3px rgba(53, 106, 230, 0.14) !important;
 }
 
@@ -237,8 +237,8 @@ div[data-baseweb="input"] input {
 }
 
 .stButton button[kind="primary"] {
-    background-color: #356AE6 !important;
-    border: 1px solid #356AE6 !important;
+    background-color: #4F46E5 !important;
+    border: 1px solid #4F46E5 !important;
     border-radius: 10px !important;
     color: #FFFFFF !important;
     font-weight: 600 !important;
@@ -363,7 +363,7 @@ def render_auth_view(client: LegalEaseAPIClient) -> None:
                     <div class="le-brand-icon">{_SVG_SCALE}</div>
                     <span class="le-brand-name">LegalEase</span>
                 </div>
-                <h2 class="le-brand-headline">Smarter Contract Decisions. Greater Legal Confidence.</h2>
+                <h2 class="le-brand-headline">Understand Every Clause. Protect Every Decision.</h2>
                 <p class="le-brand-desc">
                     AI-powered contract intelligence built for legal and commercial teams to review agreements faster, surface hidden risk, and standardize compliance.
                 </p>
@@ -403,8 +403,11 @@ def render_auth_view(client: LegalEaseAPIClient) -> None:
         if mode == "login":
             st.markdown(
                 clean_html(
-                    """
-                    <div class="le-auth-pill">⚖️ LegalEase</div>
+                    f"""
+                    <div class="le-auth-pill" style="display:inline-flex;align-items:center;gap:0.4rem;">
+                        <span style="display:inline-flex;color:#4F46E5;">{_SVG_SCALE}</span>
+                        <span>LegalEase</span>
+                    </div>
                     <h1 class="le-auth-heading">Welcome Back</h1>
                     <p class="le-auth-sub">Sign in to access your legal intelligence workspace.</p>
                     """

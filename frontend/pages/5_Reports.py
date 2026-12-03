@@ -78,16 +78,16 @@ if selected_id:
         )
 
         if not report_ready:
-            st.warning("⚠️ PDF generation has not run or was skipped because the analysis pipeline has not yet completed.")
+            st.warning("PDF generation has not run or was skipped because the analysis pipeline has not yet completed.")
         else:
             pdf_bytes = client.download_report_bytes(selected_id)
             st.download_button(
-                label=f"📥 Download Formal PDF Report (LegalEase_Report_{selected_id}.pdf)",
+                label=f"Download Formal PDF Report (LegalEase_Report_{selected_id}.pdf)",
                 data=pdf_bytes,
                 file_name=f"LegalEase_Report_{selected_id}.pdf",
                 mime="application/pdf",
                 type="primary",
-                use_container_width=True,
+                width="stretch",
             )
 
     except APIError as exc:
@@ -118,8 +118,10 @@ if not reports:
     st.markdown(
         """
         <div class="le-card" style="text-align:center; padding:2.5rem;">
-            <div style="font-size:2rem; margin-bottom:0.5rem;">📑</div>
-            <div style="font-size:1.1rem; font-weight:700; color:#101B35;">No Reports Generated Yet</div>
+            <div style="display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:12px; background:#EEF2FF; color:#4F46E5; margin-bottom:0.75rem;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3a2 2 0 0 1-2-2V2"/><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z"/><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"/></svg>
+            </div>
+            <div style="font-size:1.1rem; font-weight:700; color:#111827;">No Reports Generated Yet</div>
             <div style="font-size:0.84rem; color:#748094; max-width:400px; margin:0.25rem auto 1rem auto;">
                 Full PDF reports are automatically compiled with ReportLab whenever a contract completes analysis.
             </div>
@@ -168,12 +170,12 @@ else:
             try:
                 rep_data = client.download_report_bytes(doc_id)
                 st.download_button(
-                    label="📥 Download PDF",
+                    label="Download PDF",
                     data=rep_data,
                     file_name=f"LegalEase_Report_{doc_id}.pdf",
                     mime="application/pdf",
                     key=f"dl_rep_{doc_id}_{idx}",
-                    use_container_width=True,
+                    width="stretch",
                 )
             except APIError:
                 st.caption("Download unavailable")

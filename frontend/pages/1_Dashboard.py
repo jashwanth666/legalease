@@ -55,11 +55,11 @@ with hdr_filter:
     )
 
 with hdr_refresh:
-    if st.button("Refresh", use_container_width=True, key="cc_refresh_btn"):
+    if st.button("Refresh", width="stretch", key="cc_refresh_btn"):
         st.rerun()
 
 with hdr_cta:
-    if st.button("Upload Contract", type="primary", use_container_width=True, key="cc_upload_btn"):
+    if st.button("Upload Contract", type="primary", width="stretch", key="cc_upload_btn"):
         st.switch_page("pages/2_Upload_Contract.py")
 
 st.markdown("<div style='border-bottom:1px solid #E2E8F0; margin-bottom:1rem;'></div>", unsafe_allow_html=True)
@@ -188,24 +188,25 @@ st.markdown(
     ),
     unsafe_allow_html=True,
 )
-qa1, qa2, qa3, qa4, qa5, qa6 = st.columns(6)
-with qa1:
-    if st.button("Upload Contract", use_container_width=True, key="qa_upload"):
+qa_r1_1, qa_r1_2, qa_r1_3 = st.columns(3)
+with qa_r1_1:
+    if st.button("Upload Contract", width="stretch", key="qa_upload"):
         st.switch_page("pages/2_Upload_Contract.py")
-with qa2:
-    if st.button("Document Analysis", use_container_width=True, key="qa_doc"):
+with qa_r1_2:
+    if st.button("Document Analysis", width="stretch", key="qa_doc"):
         st.switch_page("pages/Document_Analysis.py")
-with qa3:
-    if st.button("Risk Assessment", use_container_width=True, key="qa_risk"):
+with qa_r1_3:
+    if st.button("Risk Assessment", width="stretch", key="qa_risk"):
         st.switch_page("pages/3_Risk_Analysis.py")
-with qa4:
-    if st.button("Clause Comparison", use_container_width=True, key="qa_cmp"):
+qa_r2_1, qa_r2_2, qa_r2_3 = st.columns(3)
+with qa_r2_1:
+    if st.button("Clause Comparison", width="stretch", key="qa_cmp"):
         st.switch_page("pages/4_Clause_Comparison.py")
-with qa5:
-    if st.button("Missing Clauses", use_container_width=True, key="qa_missing"):
+with qa_r2_2:
+    if st.button("Missing Clauses", width="stretch", key="qa_missing"):
         st.switch_page("pages/Missing_Clauses.py")
-with qa6:
-    if st.button("Reports", use_container_width=True, key="qa_reports"):
+with qa_r2_3:
+    if st.button("Reports", width="stretch", key="qa_reports"):
         st.switch_page("pages/5_Reports.py")
 
 st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
@@ -295,19 +296,19 @@ if filtered_docs:
             st.rerun()
 
     with act_an:
-        if st.button("Open Analysis", use_container_width=True, key="cc_act_analysis"):
+        if st.button("Open Analysis", width="stretch", key="cc_act_analysis"):
             st.session_state["selected_document_id"] = managed_id
             st.switch_page("pages/Document_Analysis.py")
     with act_risk:
-        if st.button("Risk Review", use_container_width=True, key="cc_act_risk"):
+        if st.button("Risk Review", width="stretch", key="cc_act_risk"):
             st.session_state["selected_document_id"] = managed_id
             st.switch_page("pages/3_Risk_Analysis.py")
     with act_rep:
-        if st.button("Reports", use_container_width=True, key="cc_act_reports"):
+        if st.button("Reports", width="stretch", key="cc_act_reports"):
             st.session_state["selected_document_id"] = managed_id
             st.switch_page("pages/5_Reports.py")
     with act_del:
-        if st.button("Delete", type="secondary", use_container_width=True, key="cc_act_delete"):
+        if st.button("Delete", type="secondary", width="stretch", key="cc_act_delete"):
             try:
                 client.delete_document(managed_id)
                 if st.session_state.get("selected_document_id") == managed_id:

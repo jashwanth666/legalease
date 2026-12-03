@@ -24,7 +24,7 @@ render_page_header(
 )
 
 tab_conn, tab_ai, tab_rag, tab_sec = st.tabs(
-    ["🌐 API & Backend Connection", "🤖 AI & Model Telemetry", "📚 FAISS Vector Index", "🔒 Security & Compliance"]
+    ["API & Backend Connection", "AI & Model Telemetry", "FAISS Vector Index", "Security & Compliance"]
 )
 
 # TAB 1: API & Backend Connection
@@ -317,7 +317,7 @@ with tab_sec:
                         {"ID": u["id"], "Full Name": u.get("full_name") or "N/A", "Email": u["email"], "Role": u["role"].upper(), "Status": "Active" if u["is_active"] else "Inactive"}
                         for u in users_list
                     ]
-                    st.dataframe(user_rows, use_container_width=True, hide_index=True)
+                    st.dataframe(user_rows, width="stretch", hide_index=True)
 
                     manageable = [u for u in users_list if u["id"] != curr_user.get("id")]
                     if manageable:

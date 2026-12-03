@@ -50,8 +50,10 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
 
     upload_zone_html = f"""
     <div style="background:#FFFFFF; border:2px dashed #CBD5E1; border-radius:14px; padding:2rem; text-align:center; margin-bottom:1.25rem;">
-        <div style="font-size:2.4rem; margin-bottom:0.5rem;">📂</div>
-        <div style="font-size:1.15rem; font-weight:700; color:#101B35; margin-bottom:0.25rem;">
+        <div style="display:inline-flex; align-items:center; justify-content:center; width:48px; height:48px; border-radius:12px; background:#EEF2FF; color:#4F46E5; margin-bottom:0.75rem;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/></svg>
+        </div>
+        <div style="font-size:1.15rem; font-weight:700; color:#111827; margin-bottom:0.25rem;">
             Upload Legal Agreement for AI Screening
         </div>
         <div style="font-size:0.85rem; color:#748094; max-width:480px; margin:0 auto 1rem auto;">

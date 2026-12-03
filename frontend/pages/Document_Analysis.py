@@ -64,10 +64,10 @@ if docs:
         )
     with del_col:
         delete_clicked = st.button(
-            "🗑️ Delete",
+            "Delete Contract",
             key="da_delete_btn",
             type="secondary",
-            use_container_width=True,
+            width="stretch",
             help="Permanently delete this contract from the vault",
         )
 
@@ -97,9 +97,11 @@ if not selected_id:
     st.markdown(
         _clean_html(
             """
-            <div class="le-card" style="text-align:center; padding:2rem;">
-                <div style="font-size:2rem; margin-bottom:0.5rem;">📄</div>
-                <div style="font-size:1.1rem; font-weight:700; color:#101B35;">No Contract Selected</div>
+            <div class="le-card" style="text-align:center; padding:2.25rem;">
+                <div style="display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:12px; background:#EEF2FF; color:#4F46E5; margin-bottom:0.75rem;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                </div>
+                <div style="font-size:1.1rem; font-weight:700; color:#111827;">No Contract Selected</div>
                 <div style="font-size:0.84rem; color:#748094; max-width:400px; margin:0.25rem auto 1rem auto;">
                     Please select a contract from the sidebar or upload a new agreement.
                 </div>
@@ -235,12 +237,12 @@ elif proc_status != "analyzed":
 if proc_status == "analyzed":
     col_jump1, col_jump2 = st.columns([3, 1])
     with col_jump2:
-        if st.button("🛡️ Jump to Risk Assessment →", use_container_width=True):
+        if st.button("Jump to Risk Assessment →", width="stretch"):
             st.switch_page("pages/3_Risk_Analysis.py")
 
 # Modern Tabs for Executive Summary, Contract Metadata, Classified Clauses, and Raw Pages
 tab_summary, tab_metadata, tab_clauses, tab_pages = st.tabs(
-    ["📋 Executive Legal Summary", "🔍 Contract Metadata", "⚖️ Classified Clauses", "📄 Raw Page Source Text"]
+    ["Executive Legal Summary", "Contract Metadata", "Classified Clauses", "Raw Page Source Text"]
 )
 
 with tab_summary:
@@ -261,21 +263,21 @@ with tab_summary:
                 st.markdown(
                     _clean_html(
                         f"""
-                        <div style="background:#FFFFFF; border:1px solid #E6EAF0; border-radius:10px; padding:0.9rem 1.15rem; margin-bottom:1rem; box-shadow:0 1px 3px rgba(16,27,53,0.04);">
-                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.5rem;">
-                                <span style="font-size:0.78rem; font-weight:700; text-transform:uppercase; color:#101B35; letter-spacing:0.04em;">
-                                    🛡️ Grounded Evidence Verification Summary
+                        <div class="le-verification-banner">
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.55rem;">
+                                <span style="font-size:0.78rem; font-weight:700; text-transform:uppercase; color:#101B35; letter-spacing:0.05em;">
+                                    Grounded Evidence Verification
                                 </span>
-                                <span style="font-size:0.82rem; font-weight:700; color:{'#16A36A' if ver_rate >= 75 else '#D97706'};">
-                                    {ver_rate:.1f}% Citations Grounded & Verified
+                                <span style="font-size:0.8rem; font-weight:700; color:{'#047857' if ver_rate >= 75 else '#B45309'}; background:{'#ECFDF5' if ver_rate >= 75 else '#FFFBEB'}; border:1px solid {'#A7F3D0' if ver_rate >= 75 else '#FDE68A'}; padding:0.18rem 0.65rem; border-radius:999px;">
+                                    {ver_rate:.1f}% Verified Citations ({ver_count}/{tot_aud})
                                 </span>
                             </div>
-                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:0.5rem; font-size:0.78rem; color:#748094;">
-                                <div>Total Audited: <strong style="color:#101B35;">{tot_aud}</strong></div>
-                                <div>Grounded / Verified: <strong style="color:#16A36A;">{ver_count}</strong></div>
-                                <div>Review Required: <strong style="color:#DC4545;">{unver_count}</strong></div>
-                                <div>Metadata Verified: <strong style="color:#101B35;">{meta_stats.get('verified', 0)}/{meta_stats.get('total', 0)}</strong></div>
-                                <div>Risks Verified: <strong style="color:#101B35;">{risk_stats.get('verified', 0)}/{risk_stats.get('total', 0)}</strong></div>
+                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:0.5rem; font-size:0.78rem; color:#64748B;">
+                                <div>Total Audited: <strong style="color:#0F172A;">{tot_aud}</strong></div>
+                                <div>Grounded / Verified: <strong style="color:#047857;">{ver_count}</strong></div>
+                                <div>Review Required: <strong style="color:#DC2626;">{unver_count}</strong></div>
+                                <div>Metadata Verified: <strong style="color:#0F172A;">{meta_stats.get('verified', 0)}/{meta_stats.get('total', 0)}</strong></div>
+                                <div>Risks Verified: <strong style="color:#0F172A;">{risk_stats.get('verified', 0)}/{risk_stats.get('total', 0)}</strong></div>
                             </div>
                         </div>
                         """

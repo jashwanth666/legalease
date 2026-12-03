@@ -32,9 +32,11 @@ if not selected_id:
     st.markdown(
         clean_html(
             """
-            <div class="le-card" style="text-align:center; padding:2rem;">
-                <div style="font-size:2rem; margin-bottom:0.5rem;">⚖️</div>
-                <div style="font-size:1.1rem; font-weight:700; color:#101B35;">No Contract Selected</div>
+            <div class="le-card" style="text-align:center; padding:2.25rem;">
+                <div style="display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:12px; background:#EEF2FF; color:#4F46E5; margin-bottom:0.75rem;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
+                </div>
+                <div style="font-size:1.1rem; font-weight:700; color:#111827;">No Contract Selected</div>
                 <div style="font-size:0.84rem; color:#748094; max-width:400px; margin:0.25rem auto 1rem auto;">
                     Please select a contract from the sidebar to inspect its benchmark clause comparisons.
                 </div>

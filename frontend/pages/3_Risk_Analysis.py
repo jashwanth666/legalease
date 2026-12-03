@@ -38,9 +38,11 @@ if not selected_id:
     st.markdown(
         clean_html(
             """
-            <div class="le-card" style="text-align:center; padding:2rem;">
-                <div style="font-size:2rem; margin-bottom:0.5rem;">🛡️</div>
-                <div style="font-size:1.1rem; font-weight:700; color:#101B35;">No Contract Selected</div>
+            <div class="le-card" style="text-align:center; padding:2.25rem;">
+                <div style="display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:12px; background:#EEF2FF; color:#4F46E5; margin-bottom:0.75rem;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+                </div>
+                <div style="font-size:1.1rem; font-weight:700; color:#111827;">No Contract Selected</div>
                 <div style="font-size:0.84rem; color:#748094; max-width:400px; margin:0.25rem auto 1rem auto;">
                     Please select an active contract from the sidebar to inspect its risk profile.
                 </div>
