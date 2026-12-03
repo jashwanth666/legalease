@@ -139,6 +139,8 @@ header[data-testid="stHeader"] {
     letter-spacing: 0.06em;
 }
 
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [role="group"],
+[data-testid="stSidebar"] [data-testid="stSelectbox"] .react-aria-ComboBox > div,
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"],
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] div {
     background-color: #1F2937 !important;
@@ -148,15 +150,30 @@ header[data-testid="stHeader"] {
     transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
 }
 
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [role="group"]:hover,
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"]:hover,
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] > div:hover {
     border-color: rgba(79, 70, 229, 0.7) !important;
 }
 
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [role="group"]:focus-within,
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"]:focus-within,
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] > div:focus-within {
     border-color: #4F46E5 !important;
     box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.25) !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] input,
+[data-testid="stSidebar"] [data-testid="stSelectbox"] input[role="combobox"] {
+    background-color: transparent !important;
+    color: #F8FAFC !important;
+    -webkit-text-fill-color: #F8FAFC !important;
+    font-size: 0.84rem !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] button {
+    background-color: transparent !important;
+    color: #A5B1C5 !important;
 }
 
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] * {
@@ -166,8 +183,10 @@ header[data-testid="stHeader"] {
     white-space: nowrap !important;
 }
 
+[data-testid="stSidebar"] [data-testid="stSelectbox"] svg,
 [data-testid="stSidebar"] .stSelectbox div[data-baseweb="select"] svg {
     fill: #A5B1C5 !important;
+    color: #A5B1C5 !important;
 }
 
 /* Sidebar Action Buttons (Sign Out) */
@@ -251,10 +270,11 @@ header[data-testid="stHeader"] {
 }
 
 [data-testid="stSidebarNav"] li a[aria-current="page"] {
-    background-color: rgba(79, 70, 229, 0.22) !important;
-    border-left: 3px solid #4F46E5 !important;
+    background-color: #4F46E5 !important;
+    border-left: 3px solid #6366F1 !important;
     color: #FFFFFF !important;
     font-weight: 600 !important;
+    box-shadow: 0 2px 8px rgba(79, 70, 229, 0.32);
 }
 
 [data-testid="stSidebarNav"] li a[aria-current="page"]::before {
@@ -827,7 +847,7 @@ def render_page_header(
     if active_doc_name:
         active_pill = f"""
         <div style="background:var(--le-blue-subtle); border:1px solid #D1E0FF; border-radius:999px; padding:0.35rem 0.85rem; font-size:0.78rem; font-weight:600; color:var(--le-blue); display:flex; align-items:center; gap:0.4rem;">
-            <span>📄</span> {active_doc_name}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg> {active_doc_name}
         </div>
         """
 
@@ -857,7 +877,9 @@ def render_disclaimer_footer() -> None:
     st.markdown(
         """
         <div class="le-disclaimer-box">
-            <span style="font-size:1.1rem; line-height:1;">⚖️</span>
+            <span style="display:inline-flex; align-items:center; color:#4F46E5; flex-shrink:0; margin-top:1px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
+            </span>
             <div>
                 <strong>Legal Information Notice:</strong>
                 LegalEase is an AI-assisted document review and risk screening intelligence tool. Its findings and
@@ -872,6 +894,7 @@ def render_disclaimer_footer() -> None:
 
 def render_sidebar_context(client: LegalEaseAPIClient) -> tuple[dict | None, list[dict], str | None]:
     """Render complete enterprise sidebar: branding, live engine telemetry, document switcher, and user profile."""
+    inject_custom_css()
     with st.sidebar:
         # 1. Clean LegalEase Brand Header (Zero emojis, monochrome SVG logo)
         _logo_svg = (

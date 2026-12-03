@@ -10,6 +10,7 @@ from frontend.components.sidebar import (
     render_page_header,
     render_sidebar_context,
 )
+from frontend.components.ui_kit import LUCIDE_SVG
 from frontend.utils.api_client import APIError, DEFAULT_API_BASE_URL
 
 
@@ -22,6 +23,101 @@ render_page_header(
     category="Administration",
     active_doc_name=selected_id,
 )
+
+# ── Stitch 2-Column Enterprise Administration Bento Overview ──────────────────
+_active_llm = (health.get("llm_model") or "Deterministic Fallback") if health else "Backend Offline"
+_llm_st = str((health.get("llm_status") if health else "unavailable") or "configured").lower()
+_llm_badge_bg = "#ECFDF5" if _llm_st in {"connected", "configured"} else "#FEF2F2"
+_llm_badge_fg = "#065F46" if _llm_st in {"connected", "configured"} else "#991B1B"
+_curr_user = st.session_state.get("user") or {}
+_u_role = str(_curr_user.get("role", "employee")).replace("_", " ").title()
+_u_tenant = str(_curr_user.get("tenant_id", "default_tenant"))
+
+b1_l, b1_r = st.columns(2, gap="medium")
+with b1_l:
+    _h_ok = health is not None
+    _h_bg = "#ECFDF5" if _h_ok else "#FEF2F2"
+    _h_fg = "#065F46" if _h_ok else "#991B1B"
+    _h_txt = "Healthy · 200 OK" if _h_ok else "Offline"
+    st.markdown(
+        clean_html(
+            f"""
+            <div class="le-card" style="background:#FFFFFF; padding:1.25rem 1.35rem; margin-bottom:0.85rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
+                    <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; font-weight:700; color:#111827;">
+                        <span style="color:#4F46E5;">{LUCIDE_SVG['zap']}</span> Backend Health Status
+                    </div>
+                    <span style="font-size:0.72rem; font-weight:700; background:{_h_bg}; color:{_h_fg}; padding:0.2rem 0.6rem; border-radius:999px;">{_h_txt}</span>
+                </div>
+                <div style="font-size:0.8rem; color:#6B7280; line-height:1.5;">
+                    Service: <strong style="color:#111827;">{html.escape((health or {}).get('app', 'LegalEase'))}</strong> v<code>{html.escape((health or {}).get('version', '1.0'))}</code> &bull;
+                    Vault: <strong style="color:#111827;">{len(docs)}</strong> contracts
+                </div>
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
+with b1_r:
+    st.markdown(
+        clean_html(
+            f"""
+            <div class="le-card" style="background:#FFFFFF; padding:1.25rem 1.35rem; margin-bottom:0.85rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
+                    <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; font-weight:700; color:#111827;">
+                        <span style="color:#0D9488;">{LUCIDE_SVG['shield_alert']}</span> Active LLM Provider
+                    </div>
+                    <span style="font-size:0.72rem; font-weight:700; background:{_llm_badge_bg}; color:{_llm_badge_fg}; padding:0.2rem 0.6rem; border-radius:999px;">{html.escape(_llm_st.title())}</span>
+                </div>
+                <div style="font-size:0.8rem; color:#6B7280; line-height:1.5;">
+                    Engine: <strong style="color:#111827;">{html.escape(_active_llm)}</strong> &bull;
+                    Deterministic fallback protected
+                </div>
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
+
+b2_l, b2_r = st.columns(2, gap="medium")
+with b2_l:
+    st.markdown(
+        clean_html(
+            f"""
+            <div class="le-card" style="background:#FFFFFF; padding:1.25rem 1.35rem; margin-bottom:1rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
+                    <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; font-weight:700; color:#111827;">
+                        <span style="color:#4F46E5;">{LUCIDE_SVG['file_stack']}</span> Embedding &amp; Vector Index
+                    </div>
+                    <span style="font-size:0.72rem; font-weight:700; background:#EEF2FF; color:#4F46E5; padding:0.2rem 0.6rem; border-radius:999px;">FAISS Ready</span>
+                </div>
+                <div style="font-size:0.8rem; color:#6B7280; line-height:1.5;">
+                    Model: <code>all-MiniLM-L6-v2</code> &bull; Source: <code>data/reference_templates/</code>
+                </div>
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
+with b2_r:
+    st.markdown(
+        clean_html(
+            f"""
+            <div class="le-card" style="background:#FFFFFF; padding:1.25rem 1.35rem; margin-bottom:1rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
+                    <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; font-weight:700; color:#111827;">
+                        <span style="color:#0D9488;">{LUCIDE_SVG['check_circle']}</span> Security &amp; Tenant Posture
+                    </div>
+                    <span style="font-size:0.72rem; font-weight:700; background:#ECFDF5; color:#065F46; padding:0.2rem 0.6rem; border-radius:999px;">{html.escape(_u_role)}</span>
+                </div>
+                <div style="font-size:0.8rem; color:#6B7280; line-height:1.5;">
+                    Tenant: <code>{html.escape(_u_tenant)}</code> &bull; HS256 JWT + Argon2id RBAC
+                </div>
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
 
 tab_conn, tab_ai, tab_rag, tab_sec = st.tabs(
     ["API & Backend Connection", "AI & Model Telemetry", "FAISS Vector Index", "Security & Compliance"]
@@ -65,11 +161,14 @@ with tab_conn:
 
         c1, c2, c3 = st.columns(3)
         with c1:
-            render_kpi_card("Connected Service", health.get("app", "LegalEase"), "FastAPI Server", "#101B35", icon="🚀")
+            _svg_server = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>'
+            render_kpi_card("Connected Service", health.get("app", "LegalEase"), "FastAPI Server", "#111827", icon=_svg_server)
         with c2:
-            render_kpi_card("Ingested Contracts", len(docs), "SQLite Database", "#356AE6", icon="📁")
+            _svg_db = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>'
+            render_kpi_card("Ingested Contracts", len(docs), "SQLite Database", "#4F46E5", icon=_svg_db)
         with c3:
-            render_kpi_card("API Status", "Healthy", "Response code 200", "#16A36A", icon="✓")
+            _svg_check = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>'
+            render_kpi_card("API Status", "Healthy", "Response code 200", "#0D9488", icon=_svg_check)
     else:
         st.error("Backend is currently unreachable. Ensure FastAPI server is running on the specified host/port.")
 
@@ -95,7 +194,7 @@ with tab_ai:
     llm_status = (health.get("llm_status") or ("configured" if (groq_on or gemini_on) else "not_configured")) if health else "unavailable"
     llm_detail = health.get("llm_status_detail") if health else "Cannot reach backend server."
 
-    if st.button("🔌 Verify Live Provider Connectivity", key="verify_llm_conn_btn"):
+    if st.button("Verify Live Provider Connectivity", key="verify_llm_conn_btn"):
         with st.spinner("Probing configured LLM provider..."):
             try:
                 verified_health = client.health(verify_llm=True)
@@ -127,9 +226,9 @@ with tab_ai:
         st.markdown(
             clean_html(
                 f"""
-                <div class="le-card" style="border-left:4px solid #356AE6;">
+                <div class="le-card" style="border-left:4px solid #4F46E5;">
                     <div style="font-size:0.95rem; font-weight:700; color:#1E40AF; margin-bottom:0.25rem;">
-                        ⚙️ {html.escape(active_llm)} — Configured (Connectivity Unverified)
+                        {html.escape(active_llm)} — Configured (Connectivity Unverified)
                     </div>
                     <div style="font-size:0.84rem; color:#1E3A8A;">
                         API credentials are present on the server, but no live model request has been verified yet.
@@ -160,9 +259,9 @@ with tab_ai:
         st.markdown(
             clean_html(
                 """
-                <div class="le-card" style="border-left:4px solid #E69A32;">
+                <div class="le-card" style="border-left:4px solid #D97706;">
                     <div style="font-size:0.95rem; font-weight:700; color:#92400E; margin-bottom:0.25rem;">
-                        ⚠️ Operating in Deterministic Screening Fallback Mode (Not Configured)
+                        Operating in Deterministic Screening Fallback Mode (Not Configured)
                     </div>
                     <div style="font-size:0.84rem; color:#78350F;">
                         No active <code>GROQ_API_KEY</code> or <code>GEMINI_API_KEY</code> was detected in the backend <code>.env</code> file. LegalEase continues to operate using
@@ -224,8 +323,8 @@ with tab_rag:
     is_admin = user_role == "admin"
 
     if not is_admin:
-        st.info("ℹ️ Rebuilding reference templates requires the `admin` role. Your current role is: `" + user_role + "`.")
-    if st.button("🔄 Rebuild FAISS Reference Index Now", type="primary", disabled=not is_admin):
+        st.info("Rebuilding reference templates requires the `admin` role. Your current role is: `" + user_role + "`.")
+    if st.button("Rebuild FAISS Reference Index Now", type="primary", disabled=not is_admin):
         with st.spinner("Extracting template clauses and building FAISS vector index..."):
             try:
                 res = client.rebuild_templates()
@@ -261,8 +360,8 @@ with tab_sec:
     if curr_user:
         st.markdown(
             f"""
-            <div class="le-card" style="border-left:4px solid #356AE6; background:#F8FAFC; margin-bottom:1rem;">
-                <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:#356AE6; margin-bottom:0.25rem;">
+            <div class="le-card" style="border-left:4px solid #4F46E5; background:#F8FAFC; margin-bottom:1rem;">
+                <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:#4F46E5; margin-bottom:0.25rem;">
                     Active Session & Tenant Authorization
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:0.5rem; font-size:0.82rem; color:#172033; margin-top:0.5rem;">
@@ -279,7 +378,7 @@ with tab_sec:
         )
 
         if curr_user.get("role") == "admin":
-            with st.expander("👥 Organization Team & Role Management (Admin Only)", expanded=False):
+            with st.expander("Organization Team & Role Management (Admin Only)", expanded=False):
                 st.markdown("##### Provision New Workspace Team Member")
                 col_u1, col_u2 = st.columns(2)
                 with col_u1:

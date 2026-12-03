@@ -1,21 +1,23 @@
-"""Page 4: Contract Risk Assessment & Evidence Verification Dashboard."""
+"""Page 4: Stitch-Aligned Contract Risk Assessment & Evidence Verification."""
 
 import html
-import pandas as pd
 import streamlit as st
 
 from frontend.components.risk_cards import (
     RISK_COLORS,
     clean_html,
-    render_kpi_card,
     render_risk_finding_card,
-    render_risk_score_gauge,
 )
 from frontend.components.sidebar import (
     get_api_client,
     render_disclaimer_footer,
     render_page_header,
     render_sidebar_context,
+)
+from frontend.components.ui_kit import (
+    render_empty_state,
+    render_stitch_donut_card,
+    render_stitch_kpi_card,
 )
 from frontend.utils.api_client import APIError
 
@@ -35,21 +37,10 @@ if health is None:
     st.stop()
 
 if not selected_id:
-    st.markdown(
-        clean_html(
-            """
-            <div class="le-card" style="text-align:center; padding:2.25rem;">
-                <div style="display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:12px; background:#EEF2FF; color:#4F46E5; margin-bottom:0.75rem;">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-                </div>
-                <div style="font-size:1.1rem; font-weight:700; color:#111827;">No Contract Selected</div>
-                <div style="font-size:0.84rem; color:#748094; max-width:400px; margin:0.25rem auto 1rem auto;">
-                    Please select an active contract from the sidebar to inspect its risk profile.
-                </div>
-            </div>
-            """
-        ),
-        unsafe_allow_html=True,
+    render_empty_state(
+        title="No Contract Selected",
+        subtitle="Please select an active contract from the sidebar to inspect its risk profile.",
+        icon_key="shield_check",
     )
     st.stop()
 
@@ -62,124 +53,198 @@ except APIError as exc:
     st.stop()
 
 dist = analysis.get("risk_distribution", {})
-overall_score = analysis.get("overall_risk_score", 0.0)
+overall_score = float(analysis.get("overall_risk_score") or 0.0)
 overall_level = str(analysis.get("overall_risk_level", "no_notable_risk")).lower()
+analysis_mode = str(analysis.get("analysis_mode") or "deterministic_fallback")
+fallback_used = bool(analysis.get("fallback_used"))
+gemini_status = str(analysis.get("gemini_status") or "unknown")
+findings = analysis.get("risk_findings", [])
+
+v_sum = analysis.get("verification_summary") or {}
+ver_rate = float(v_sum.get("verification_rate_percent") or 0.0)
+ver_count = int(v_sum.get("total_verified") or 0)
+tot_aud = int(v_sum.get("total_findings") or len(findings))
 
 # Fallback Transparency Alert
-if analysis.get("fallback_used"):
+if fallback_used:
     st.markdown(
         clean_html(
             f"""
-            <div style="background:#FFFBEB; border:1px solid #FDE68A; border-left:4px solid #E69A32; border-radius:8px; padding:0.75rem 1rem; margin-bottom:1.25rem; font-size:0.83rem; color:#92400E;">
-                <strong>Deterministic Screening Active:</strong> Analysis executed in <code>{analysis.get('analysis_mode')}</code> mode
-                (Gemini status: <code>{analysis.get('gemini_status')}</code> &mdash; {analysis.get('fallback_reason') or 'Heuristic model'}).
-                Findings are generated from local deterministic heuristics, not Google Gemini LLM synthesis.
+            <div style="background:#FFFBEB; border:1px solid #FDE68A; border-left:4px solid #D97706; border-radius:10px; padding:0.75rem 1rem; margin-bottom:1.15rem; font-size:0.83rem; color:#92400E;">
+                <strong>Deterministic Screening Active:</strong> Analysis executed in <code>{html.escape(analysis_mode)}</code> mode
+                (Provider status: <code>{html.escape(gemini_status)}</code> &mdash; {html.escape(str(analysis.get('fallback_reason') or 'Heuristic fallback'))}).
+                Findings are generated from deterministic heuristics, distinct from generative LLM synthesis.
             </div>
             """
         ),
         unsafe_allow_html=True,
     )
 
-# 1. Large Hero Overall Risk Score Visualizer
-render_risk_score_gauge(
-    score=overall_score,
-    level=overall_level,
-    limitations=analysis.get("scoring_limitations"),
-    mode=analysis.get("analysis_mode"),
+# ── 1. Stitch 4-Card Top Summary Strip ─────────────────────────────────────────
+level_badge_map = {
+    "critical": ("Critical Risk", "#FEE2E2", "#991B1B", "#DC2626"),
+    "high": ("High Risk", "#FFEDD5", "#9A3412", "#EA580C"),
+    "medium": ("Medium Risk", "#FEF3C7", "#92400E", "#D97706"),
+    "low": ("Low Risk", "#ECFDF5", "#065F46", "#16A34A"),
+    "no_notable_risk": ("No Notable Risk", "#F3F4F6", "#374151", "#6B7280"),
+}
+lvl_label, lvl_bg, lvl_fg, lvl_accent = level_badge_map.get(
+    overall_level, ("Reviewed", "#F3F4F6", "#374151", "#6B7280")
 )
 
-st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
-
-# 2. Risk Distribution Metric Cards Row
-k1, k2, k3, k4, k5 = st.columns(5)
-with k1:
-    render_kpi_card("Critical", dist.get("critical", 0), "Score 80–100", RISK_COLORS["critical"], icon="🚨")
-with k2:
-    render_kpi_card("High", dist.get("high", 0), "Score 60–79", RISK_COLORS["high"], icon="⚠️")
-with k3:
-    render_kpi_card("Medium", dist.get("medium", 0), "Score 30–59", RISK_COLORS["medium"], icon="⚡")
-with k4:
-    render_kpi_card("Low", dist.get("low", 0), "Score 1–29", RISK_COLORS["low"], icon="✓")
-with k5:
-    render_kpi_card("Routine / Safe", dist.get("no_notable_risk", 0), "Unscored provisions", RISK_COLORS["no_notable_risk"], icon="🛡️")
+s1, s2, s3, s4 = st.columns(4, gap="medium")
+with s1:
+    render_stitch_kpi_card(
+        label="Overall Risk Score",
+        value=f"{overall_score:.0f} / 100",
+        icon_key="shield_alert",
+        accent_color=lvl_accent,
+        icon_bg=lvl_bg,
+        progress_pct=int(round(overall_score)),
+    )
+with s2:
+    render_stitch_kpi_card(
+        label="Risk Classification",
+        value=lvl_label,
+        icon_key="alert_triangle",
+        accent_color=lvl_accent,
+        icon_bg=lvl_bg,
+        badge_text=analysis.get("detected_contract_type", "Agreement"),
+        badge_bg="#EEF2FF",
+        badge_color="#4F46E5",
+    )
+with s3:
+    is_live_ai = analysis_mode == "gemini" and not fallback_used
+    render_stitch_kpi_card(
+        label="Analysis Mode",
+        value="AI Analysis" if is_live_ai else "Fallback Mode",
+        icon_key="cpu",
+        accent_color="#4F46E5" if is_live_ai else "#D97706",
+        icon_bg="#EEF2FF" if is_live_ai else "#FEF3C7",
+        badge_text=analysis_mode,
+        badge_bg="#EEF2FF" if is_live_ai else "#FFFBEB",
+        badge_color="#4F46E5" if is_live_ai else "#92400E",
+        sub_text=f"status: {gemini_status}",
+    )
+with s4:
+    render_stitch_kpi_card(
+        label="Evidence Verification",
+        value=f"{ver_rate:.1f}%",
+        icon_key="shield_check",
+        accent_color="#0D9488",
+        icon_bg="#CCFBF1",
+        badge_text="Verified" if ver_rate >= 75 else "Review Needed",
+        badge_bg="#ECFDF5" if ver_rate >= 75 else "#FFFBEB",
+        badge_color="#065F46" if ver_rate >= 75 else "#92400E",
+        sub_text=f"{ver_count} of {tot_aud} audited",
+    )
 
 st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
 
-# 3. Visual Breakdown Chart
-chart_col, info_col = st.columns([3, 2])
-with chart_col:
-    st.markdown(
-        clean_html(
-            """
-            <div class="le-section-header">
-                <div>
-                    <h3 class="le-section-title">Risk Severity Breakdown</h3>
-                    <p class="le-section-subtitle">Clause breakdown by severity category in this contract</p>
+# ── 2. Stitch 3-Column Analytics Row ───────────────────────────────────────────
+crit_n = int(dist.get("critical", 0))
+high_n = int(dist.get("high", 0))
+med_n = int(dist.get("medium", 0))
+low_n = int(dist.get("low", 0))
+unc_n = int(dist.get("uncertain", 0))
+
+c_dist, c_factors, c_tiers = st.columns([1.05, 1.1, 0.95], gap="medium")
+
+with c_dist:
+    donut_segments = [
+        {"label": "Critical", "count": crit_n, "color": "#DC2626"},
+        {"label": "High", "count": high_n, "color": "#EA580C"},
+        {"label": "Medium", "count": med_n, "color": "#D97706"},
+        {"label": "Low", "count": low_n, "color": "#16A34A"},
+        {"label": "Uncertain", "count": unc_n, "color": "#6B7280"},
+    ]
+    render_stitch_donut_card(
+        title="Risk Distribution",
+        subtitle=f"{len(findings)} total clauses screened",
+        segments=donut_segments,
+        center_value=len(findings),
+        center_label="FINDINGS",
+        badge_text="Breakdown",
+    )
+
+with c_factors:
+    scored_findings = sorted(
+        [f for f in findings if f.get("risk_score") is not None],
+        key=lambda x: float(x.get("risk_score") or 0.0),
+        reverse=True,
+    )[:5]
+    factor_rows = []
+    for sf in scored_findings:
+        sc = float(sf.get("risk_score") or 0.0)
+        lvl = str(sf.get("risk_level", "medium")).lower()
+        bar_c = RISK_COLORS.get(lvl, "#4F46E5")
+        lbl = html.escape((sf.get("risk_title") or sf.get("clause_id") or "Clause")[:32])
+        factor_rows.append(
+            f"""
+            <div style="margin-bottom:0.75rem;">
+                <div style="display:flex; justify-content:space-between; font-size:0.78rem; margin-bottom:0.25rem;">
+                    <span style="font-weight:600; color:#111827; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{lbl}</span>
+                    <strong style="color:{bar_c}; font-variant-numeric:tabular-nums;">{sc:.0f}</strong>
+                </div>
+                <div style="width:100%; height:6px; background:#F3F4F6; border-radius:999px; overflow:hidden;">
+                    <div style="width:{min(100, int(round(sc)))}%; height:100%; background:{bar_c}; border-radius:999px;"></div>
                 </div>
             </div>
             """
-        ),
-        unsafe_allow_html=True,
-    )
-    chart_df = pd.DataFrame(
-        {
-            "Severity Tier": ["Critical", "High", "Medium", "Low", "Uncertain", "Routine"],
-            "Clause Count": [
-                dist.get("critical", 0),
-                dist.get("high", 0),
-                dist.get("medium", 0),
-                dist.get("low", 0),
-                dist.get("uncertain", 0),
-                dist.get("no_notable_risk", 0),
-            ],
-        }
-    ).set_index("Severity Tier")
-    st.bar_chart(chart_df, color="#356AE6", height=220)
-
-with info_col:
-    st.markdown(
-        clean_html(
-            """
-            <div class="le-section-header">
-                <div>
-                    <h3 class="le-section-title">Review Recommendations</h3>
-                    <p class="le-section-subtitle">Priority review steps for counsel</p>
-                </div>
-            </div>
-            """
-        ),
-        unsafe_allow_html=True,
-    )
-
-    crit = int(dist.get("critical", 0))
-    hi = int(dist.get("high", 0))
-    if crit > 0:
-        badge_text = f"Action Required: {crit} Critical Risk Clauses"
-        badge_color = "#DC4545"
-        desc = "High-liability provisions detected (e.g. strict liability caps, unlimited indemnities, or unilateral waivers). Prompt renegotiation is strongly recommended."
-    elif hi > 0:
-        badge_text = f"Attention: {hi} High-Risk Terms"
-        badge_color = "#E87536"
-        desc = "Terms with unfavorable exposure found. Request standard bilateral exceptions before signing."
-    else:
-        badge_text = "Standard Risk Profile"
-        badge_color = "#16A36A"
-        desc = "No critical risk deviations detected. Proceed with standard operational clause review."
+        )
+    if not factor_rows:
+        factor_rows.append('<div style="font-size:0.82rem; color:#6B7280;">No scored risk clauses detected in this contract.</div>')
 
     st.markdown(
         clean_html(
             f"""
-            <div class="le-card" style="border-left:4px solid {badge_color};">
-                <div style="font-size:0.85rem; font-weight:700; color:{badge_color}; margin-bottom:0.35rem;">
-                    {badge_text}
+            <div style="background:#FFFFFF; border:1px solid #E5E7EB; border-radius:14px; padding:1.25rem 1.35rem; box-shadow:0 1px 2px rgba(17,24,39,0.04); height:100%;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.9rem;">
+                    <div>
+                        <div style="font-size:0.98rem; font-weight:700; color:#111827;">Risk Factor Breakdown</div>
+                        <div style="font-size:0.78rem; color:#6B7280; margin-top:0.15rem;">Top scored provisions (Score / 100)</div>
+                    </div>
                 </div>
-                <div style="font-size:0.82rem; color:#172033; line-height:1.5;">
-                    {desc}
+                {''.join(factor_rows)}
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
+
+with c_tiers:
+    tier_defs = [
+        ("Critical", crit_n, "#DC2626", "#FEF2F2"),
+        ("High", high_n, "#EA580C", "#FFF7ED"),
+        ("Medium", med_n, "#D97706", "#FFFBEB"),
+        ("Low", low_n, "#16A34A", "#ECFDF5"),
+        ("Uncertain", unc_n, "#6B7280", "#F3F4F6"),
+    ]
+    tier_rows = []
+    for t_name, t_cnt, t_fg, t_bg in tier_defs:
+        tier_rows.append(
+            f"""
+            <div style="display:flex; align-items:center; justify-content:space-between; padding:0.48rem 0.7rem; background:{t_bg}; border-radius:8px; margin-bottom:0.45rem;">
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <span style="width:8px; height:8px; border-radius:50%; background:{t_fg}; display:inline-block;"></span>
+                    <span style="font-size:0.82rem; font-weight:600; color:#111827;">{t_name}</span>
                 </div>
-                <div style="margin-top:0.75rem; font-size:0.75rem; color:#748094;">
-                    Detected Contract Type: <strong>{analysis.get('detected_contract_type', 'General')}</strong> &bull;
-                    Embeddings: <code>{analysis.get('embedding_backend')}</code>
+                <strong style="font-size:0.85rem; color:{t_fg}; font-variant-numeric:tabular-nums;">{t_cnt}</strong>
+            </div>
+            """
+        )
+
+    st.markdown(
+        clean_html(
+            f"""
+            <div style="background:#FFFFFF; border:1px solid #E5E7EB; border-radius:14px; padding:1.25rem 1.35rem; box-shadow:0 1px 2px rgba(17,24,39,0.04); height:100%;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.85rem;">
+                    <div>
+                        <div style="font-size:0.98rem; font-weight:700; color:#111827;">Severity Overview</div>
+                        <div style="font-size:0.78rem; color:#6B7280; margin-top:0.15rem;">Count by risk tier</div>
+                    </div>
                 </div>
+                {''.join(tier_rows)}
             </div>
             """
         ),
@@ -188,44 +253,45 @@ with info_col:
 
 st.markdown("<div style='height:16px;'></div>", unsafe_allow_html=True)
 
-# 4. Individual Risk Findings List with Category Filter
-st.markdown(
-    clean_html(
-        """
-        <div class="le-section-header">
-            <div>
-                <h3 class="le-section-title">Itemized Clause Risk Findings</h3>
-                <p class="le-section-subtitle">Specific provisions with detected exposures, explanations, impacts, and remediation actions</p>
-            </div>
-        </div>
-        """
-    ),
-    unsafe_allow_html=True,
-)
-
-findings = analysis.get("risk_findings", [])
+# ── 3. Filter Bar & Itemized Risk Findings ─────────────────────────────────────
 if not findings:
     st.info("No risk findings identified for this document.")
 else:
     available_levels = sorted({str(f.get("risk_level", "no_notable_risk")).lower() for f in findings})
     filter_opts = ["all"] + available_levels
 
-    chosen_tier = st.selectbox(
-        "Filter Findings by Severity Level",
-        filter_opts,
-        format_func=lambda x: "All Severity Levels" if x == "all" else x.replace("_", " ").upper(),
-    )
+    f_col1, f_col2 = st.columns([1.4, 2.0])
+    with f_col1:
+        chosen_tier = st.selectbox(
+            "Filter Findings by Severity Level",
+            filter_opts,
+            format_func=lambda x: "All Severity Levels" if x == "all" else x.replace("_", " ").upper(),
+            key="risk_tier_filter",
+        )
+    with f_col2:
+        risk_search = st.text_input(
+            "Search findings",
+            placeholder="Search clause title, wording, or suggested action...",
+            key="risk_kw_search",
+        )
 
     filtered_findings = [
-        f for f in findings
-        if chosen_tier == "all" or str(f.get("risk_level", "")).lower() == chosen_tier
+        f
+        for f in findings
+        if (chosen_tier == "all" or str(f.get("risk_level", "")).lower() == chosen_tier)
+        and (
+            not risk_search.strip()
+            or risk_search.strip().lower() in (
+                f"{f.get('risk_title', '')} {f.get('original_clause', '')} {f.get('explanation', '')}"
+            ).lower()
+        )
     ]
 
     st.markdown(
         clean_html(
             f"""
-            <div style="font-size:0.8rem; font-weight:600; color:#748094; margin-bottom:1rem;">
-                Showing <strong style="color:#101B35;">{len(filtered_findings)}</strong> of {len(findings)} clause risk assessments
+            <div style="font-size:0.8rem; font-weight:600; color:#6B7280; margin-bottom:0.85rem;">
+                Showing <strong style="color:#111827;">{len(filtered_findings)}</strong> of {len(findings)} clause risk assessments
             </div>
             """
         ),

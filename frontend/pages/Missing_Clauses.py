@@ -11,6 +11,7 @@ from frontend.components.sidebar import (
     render_page_header,
     render_sidebar_context,
 )
+from frontend.components.ui_kit import LUCIDE_SVG
 from frontend.utils.api_client import APIError
 
 
@@ -66,8 +67,8 @@ uncertain = missing.get("uncertain_clauses", [])
 st.markdown(
     clean_html(
         """
-        <div style="background:#F8FAFC; border:1px solid #E6EAF0; border-left:4px solid #356AE6; border-radius:8px; padding:0.75rem 1rem; margin-bottom:1.25rem; font-size:0.82rem; color:#748094;">
-            <strong style="color:#101B35;">Standard Checklist Guidance:</strong>
+        <div style="background:#F8FAFC; border:1px solid #E5E7EB; border-left:4px solid #4F46E5; border-radius:8px; padding:0.75rem 1rem; margin-bottom:1.25rem; font-size:0.82rem; color:#6B7280;">
+            <strong style="color:#111827;">Standard Checklist Guidance:</strong>
             A clause category marked as "Not Detected" indicates it was not identified during segmentation and classification.
             Whether the clause is legally mandatory depends on transaction structure, commercial leverage, and governing jurisdiction.
         </div>
@@ -87,8 +88,8 @@ with c1:
         label="Detected Contract Archetype",
         value=contract_type,
         subtitle="Determines expected standard checklist",
-        accent="#101B35",
-        icon="📑",
+        accent="#4F46E5",
+        icon=LUCIDE_SVG["file_text"],
     )
 with c2:
     render_kpi_card(

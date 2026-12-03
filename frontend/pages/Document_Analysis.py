@@ -285,20 +285,61 @@ with tab_summary:
                     unsafe_allow_html=True,
                 )
 
-            st.markdown(
-                _clean_html(
-                    f"""
-                    <div style="background:#F8FAFC; border:1px solid #E6EAF0; border-radius:10px; padding:0.75rem 1rem; margin-bottom:1rem; font-size:0.8rem; color:#748094; display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
-                        <div>Contract Classification: <strong style="color:#101B35;">{html.escape(analysis.get('detected_contract_type', 'General Agreement'))}</strong></div>
-                        <div>Embedding Provider: <code>{html.escape(analysis.get('embedding_backend', 'N/A'))}</code></div>
-                    </div>
-                    """
-                ),
-                unsafe_allow_html=True,
-            )
+            # Stitch Executive Summary + 2x2 Key Metadata Strip
+            meta_preview = {}
+            try:
+                meta_preview = (client.get_metadata(selected_id).get("metadata") or {})
+            except APIError:
+                meta_preview = {}
 
-            with st.container(border=True):
-                st.markdown(analysis.get("executive_summary") or "No executive summary available.")
+            def _meta_val(key: str) -> str:
+                item = meta_preview.get(key) or {}
+                v = item.get("value")
+                if item.get("is_missing") or v is None:
+                    return "Not specified"
+                return ", ".join(str(x) for x in v) if isinstance(v, list) else str(v)
+
+            sum_col, meta_col = st.columns([1.45, 1.0], gap="medium")
+            with sum_col:
+                with st.container(border=True):
+                    st.markdown(
+                        _clean_html(
+                            f"""
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+                                <span style="font-size:0.74rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#4F46E5;">Executive Legal Summary</span>
+                                <span style="font-size:0.72rem; color:#6B7280;">{html.escape(analysis.get('detected_contract_type', 'General Agreement'))}</span>
+                            </div>
+                            """
+                        ),
+                        unsafe_allow_html=True,
+                    )
+                    st.markdown(analysis.get("executive_summary") or "No executive summary available.")
+            with meta_col:
+                st.markdown(
+                    _clean_html(
+                        f"""
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.65rem;">
+                            <div style="background:#FFFFFF; border:1px solid #E5E7EB; border-radius:12px; padding:0.85rem;">
+                                <div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#6B7280;">Counterparty / Parties</div>
+                                <div style="font-size:0.84rem; font-weight:700; color:#111827; margin-top:0.25rem;">{html.escape(_meta_val('party_names_and_roles')[:60])}</div>
+                            </div>
+                            <div style="background:#FFFFFF; border:1px solid #E5E7EB; border-radius:12px; padding:0.85rem;">
+                                <div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#6B7280;">Effective Date</div>
+                                <div style="font-size:0.84rem; font-weight:700; color:#111827; margin-top:0.25rem;">{html.escape(_meta_val('effective_date')[:40])}</div>
+                            </div>
+                            <div style="background:#FFFFFF; border:1px solid #E5E7EB; border-radius:12px; padding:0.85rem;">
+                                <div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#6B7280;">Contract Value</div>
+                                <div style="font-size:0.84rem; font-weight:700; color:#0D9488; margin-top:0.25rem;">{html.escape(_meta_val('contract_value')[:40])}</div>
+                            </div>
+                            <div style="background:#FFFFFF; border:1px solid #E5E7EB; border-radius:12px; padding:0.85rem;">
+                                <div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#6B7280;">Governing Law</div>
+                                <div style="font-size:0.84rem; font-weight:700; color:#111827; margin-top:0.25rem;">{html.escape(_meta_val('governing_law_and_jurisdiction')[:40])}</div>
+                            </div>
+                        </div>
+                        """
+                    ),
+                    unsafe_allow_html=True,
+                )
         except APIError as exc:
             st.error(exc.message)
     else:
@@ -314,7 +355,7 @@ with tab_metadata:
             else:
                 source = meta_data.get("extraction_source", "deterministic_fallback")
                 completeness = meta_data.get("completeness_score", 0.0)
-                source_badge = "🤖 Gemini AI Extraction" if source == "gemini" else "⚙️ Deterministic Heuristic Extraction"
+                source_badge = "AI Extraction" if source == "gemini" else "Deterministic Heuristic Extraction"
 
                 st.markdown(
                     _clean_html(
@@ -388,13 +429,13 @@ with tab_metadata:
                                     st.markdown(f"**{val_text}**")
 
                             if loc_str:
-                                st.markdown(f"<span style='font-size:0.72rem; color:#64748B;'>📍 {loc_str}</span>", unsafe_allow_html=True)
+                                st.markdown(f"<span style='font-size:0.72rem; color:#64748B;'>Source: {loc_str}</span>", unsafe_allow_html=True)
 
                             if v_notes:
                                 st.markdown(f"<div style='font-size:0.72rem; color:#94A3B8; margin-top:0.2rem;'><em>Audit Note: {html.escape(v_notes)}</em></div>", unsafe_allow_html=True)
 
                             if quote:
-                                with st.expander("📖 Verbatim Evidence Quote"):
+                                with st.expander("Verbatim Evidence Quote"):
                                     st.caption(f'"{html.escape(quote)}"')
         except APIError as exc:
             st.error(exc.message)
@@ -406,7 +447,35 @@ with tab_clauses:
     if proc_status == "analyzed":
         try:
             clauses_resp = client.get_clauses(selected_id)
-            render_clause_viewer(clauses_resp.get("clauses", []))
+            pages_list = extracted.get("pages", [])
+            if pages_list:
+                doc_prev_col, clause_list_col = st.columns([1.0, 1.35], gap="medium")
+                with doc_prev_col:
+                    st.markdown(
+                        "<div style='font-size:0.76rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#6B7280; margin-bottom:0.4rem;'>Document Page Preview</div>",
+                        unsafe_allow_html=True,
+                    )
+                    page_labels = [
+                        f"Page {p.get('page_number')}" if p.get("page_number") is not None else f"Section {i}"
+                        for i, p in enumerate(pages_list, start=1)
+                    ]
+                    chosen_pg_idx = st.selectbox(
+                        "Page",
+                        options=list(range(len(pages_list))),
+                        format_func=lambda idx: page_labels[idx],
+                        label_visibility="collapsed",
+                        key=f"da_split_page_{selected_id}",
+                    )
+                    pg_obj = pages_list[chosen_pg_idx]
+                    pg_text = html.escape(pg_obj.get("text", "")[:4500])
+                    st.markdown(
+                        f"<div style='background:#FFFFFF; border:1px solid #E5E7EB; border-radius:12px; padding:1rem; max-height:540px; overflow-y:auto; font-size:0.81rem; line-height:1.6; color:#374151; white-space:pre-wrap;'>{pg_text}</div>",
+                        unsafe_allow_html=True,
+                    )
+                with clause_list_col:
+                    render_clause_viewer(clauses_resp.get("clauses", []))
+            else:
+                render_clause_viewer(clauses_resp.get("clauses", []))
         except APIError as exc:
             st.error(exc.message)
     else:
@@ -420,7 +489,7 @@ with tab_pages:
         for idx, page in enumerate(pages, start=1):
             pno = page.get("page_number")
             title_lbl = f"Page {pno}" if pno is not None else "DOCX Paragraphs (Flowing Layout)"
-            with st.expander(f"📄 {title_lbl}", expanded=(idx == 1)):
+            with st.expander(title_lbl, expanded=(idx == 1)):
                 if page.get("headings"):
                     st.caption("Detected Section Headings: " + " | ".join(page["headings"]))
                 st.text_area(

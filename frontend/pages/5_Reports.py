@@ -10,6 +10,7 @@ from frontend.components.sidebar import (
     render_page_header,
     render_sidebar_context,
 )
+from frontend.components.ui_kit import LUCIDE_SVG
 from frontend.utils.api_client import APIError
 
 
@@ -27,67 +28,119 @@ if health is None:
     st.error("Backend offline. Please start or connect to the LegalEase API server.")
     st.stop()
 
-# Active Contract Report Hero Section
+# Active Contract Report Hero Section (Stitch 2-column Reports Center)
 if selected_id:
-    st.markdown(
-        """
-        <div class="le-section-header">
-            <div>
-                <h3 class="le-section-title">Active Contract Audit Dossier</h3>
-                <p class="le-section-subtitle">Download executive PDF review for the currently selected agreement</p>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
     try:
         analysis = client.get_analysis(selected_id)
         score_val = analysis.get("overall_risk_score")
         level_val = str(analysis.get("overall_risk_level", "low")).lower()
         mode_val = analysis.get("analysis_mode", "deterministic_fallback")
         report_ready = analysis.get("report_available", False)
+        overview = analysis.get("risk_distribution") or {}
+        total_clauses = int(analysis.get("clause_count") or len(analysis.get("clauses") or []) or sum(int(v or 0) for v in overview.values()))
+        crit_c = int(overview.get("critical") or 0)
+        high_c = int(overview.get("high") or 0)
+        med_c = int(overview.get("medium") or 0)
+        low_c = int(overview.get("low") or 0)
 
         r_badge = risk_badge_html(level_val)
+        rep_left, rep_right = st.columns([1.35, 1.0], gap="medium")
 
-        st.markdown(
-            clean_html(
-                f"""
-                <div class="le-card" style="border-top:3px solid #356AE6; background:#FFFFFF; margin-bottom:1rem;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
-                        <div>
-                            <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:#748094;">Contract Audit Summary</span>
-                            <div style="font-size:1.2rem; font-weight:800; color:#101B35;">{html.escape(analysis['filename'])}</div>
+        with rep_left:
+            st.markdown(
+                clean_html(
+                    f"""
+                    <div class="le-card" style="border-top:3px solid #4F46E5; background:#FFFFFF; margin-bottom:0.85rem; padding:1.35rem;">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.85rem;">
+                            <div>
+                                <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#4F46E5;">ACTIVE CONTRACT AUDIT DOSSIER</div>
+                                <div style="font-size:1.18rem; font-weight:800; color:#111827; margin-top:0.2rem;">{html.escape(analysis['filename'])}</div>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:0.5rem;">
+                                {r_badge}
+                                <span style="font-size:0.82rem; font-weight:700; color:#111827; background:#F8FAFC; border:1px solid #E5E7EB; padding:0.25rem 0.65rem; border-radius:6px;">
+                                    Score: {score_val}/100
+                                </span>
+                            </div>
                         </div>
-                        <div style="display:flex; align-items:center; gap:0.6rem;">
-                            {r_badge}
-                            <span style="font-size:0.85rem; font-weight:700; color:#101B35; background:#F8FAFC; border:1px solid #E6EAF0; padding:0.25rem 0.65rem; border-radius:6px;">
-                                Score: {score_val}/100
+                        <div style="display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:0.65rem; margin-bottom:0.95rem;">
+                            <div style="background:#FEF2F2; border:1px solid #FECACA; border-radius:8px; padding:0.55rem 0.7rem;">
+                                <div style="font-size:0.68rem; font-weight:700; color:#991B1B; text-transform:uppercase;">Critical</div>
+                                <div style="font-size:1.1rem; font-weight:800; color:#DC2626;">{crit_c}</div>
+                            </div>
+                            <div style="background:#FFF7ED; border:1px solid #FED7AA; border-radius:8px; padding:0.55rem 0.7rem;">
+                                <div style="font-size:0.68rem; font-weight:700; color:#9A3412; text-transform:uppercase;">High</div>
+                                <div style="font-size:1.1rem; font-weight:800; color:#EA580C;">{high_c}</div>
+                            </div>
+                            <div style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:8px; padding:0.55rem 0.7rem;">
+                                <div style="font-size:0.68rem; font-weight:700; color:#92400E; text-transform:uppercase;">Medium</div>
+                                <div style="font-size:1.1rem; font-weight:800; color:#D97706;">{med_c}</div>
+                            </div>
+                            <div style="background:#ECFDF5; border:1px solid #A7F3D0; border-radius:8px; padding:0.55rem 0.7rem;">
+                                <div style="font-size:0.68rem; font-weight:700; color:#065F46; text-transform:uppercase;">Low</div>
+                                <div style="font-size:1.1rem; font-weight:800; color:#16A34A;">{low_c}</div>
+                            </div>
+                        </div>
+                        <div style="font-size:0.8rem; color:#6B7280; border-top:1px solid #F3F4F6; padding-top:0.7rem;">
+                            Document ID: <code>{html.escape(selected_id)}</code> &bull;
+                            Type: <strong>{html.escape(analysis.get('detected_contract_type', 'General'))}</strong> &bull;
+                            Clauses: <strong>{total_clauses}</strong> &bull;
+                            Engine: <code>{html.escape(mode_val)}</code>
+                        </div>
+                    </div>
+                    """
+                ),
+                unsafe_allow_html=True,
+            )
+
+            if not report_ready:
+                st.warning("PDF generation has not run or was skipped because the analysis pipeline has not yet completed.")
+            else:
+                pdf_bytes = client.download_report_bytes(selected_id)
+                st.download_button(
+                    label=f"Download Formal PDF Report (LegalEase_Report_{selected_id}.pdf)",
+                    data=pdf_bytes,
+                    file_name=f"LegalEase_Report_{selected_id}.pdf",
+                    mime="application/pdf",
+                    type="primary",
+                    width="stretch",
+                )
+
+        with rep_right:
+            status_pill_bg = "#ECFDF5" if report_ready else "#FFFBEB"
+            status_pill_fg = "#065F46" if report_ready else "#92400E"
+            status_pill_txt = "PDF Ready for Export" if report_ready else "Pending Analysis"
+            st.markdown(
+                clean_html(
+                    f"""
+                    <div class="le-card" style="background:#FFFFFF; padding:1.35rem; height:100%;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
+                            <div style="font-size:0.96rem; font-weight:700; color:#111827;">Report Generation Status</div>
+                            <span style="font-size:0.72rem; font-weight:700; background:{status_pill_bg}; color:{status_pill_fg}; padding:0.2rem 0.6rem; border-radius:999px;">
+                                {status_pill_txt}
                             </span>
                         </div>
+                        <div style="font-size:0.8rem; color:#6B7280; margin-bottom:0.85rem; line-height:1.45;">
+                            Every ReportLab executive dossier compiles verified clause evidence, Python-computed risk scores, and RAG benchmark gaps.
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:0.5rem;">
+                            <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.8rem; color:#111827;">
+                                <span style="color:#0D9488;">{LUCIDE_SVG['check_circle']}</span> Executive Risk Overview &amp; Score Breakdown
+                            </div>
+                            <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.8rem; color:#111827;">
+                                <span style="color:#0D9488;">{LUCIDE_SVG['check_circle']}</span> Clause-by-Clause Findings &amp; Severity Badges
+                            </div>
+                            <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.8rem; color:#111827;">
+                                <span style="color:#0D9488;">{LUCIDE_SVG['check_circle']}</span> Missing Standard Clause Gap Checklist
+                            </div>
+                            <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.8rem; color:#111827;">
+                                <span style="color:#0D9488;">{LUCIDE_SVG['check_circle']}</span> RAG Reference Clause Comparisons
+                            </div>
+                        </div>
                     </div>
-                    <div style="font-size:0.82rem; color:#748094;">
-                        ID: <code>{html.escape(selected_id)}</code> &bull;
-                        Type: <strong>{html.escape(analysis.get('detected_contract_type', 'General'))}</strong> &bull;
-                        Engine: <code>{html.escape(mode_val)}</code>
-                    </div>
-                </div>
-                """
-            ),
-            unsafe_allow_html=True,
-        )
-
-        if not report_ready:
-            st.warning("PDF generation has not run or was skipped because the analysis pipeline has not yet completed.")
-        else:
-            pdf_bytes = client.download_report_bytes(selected_id)
-            st.download_button(
-                label=f"Download Formal PDF Report (LegalEase_Report_{selected_id}.pdf)",
-                data=pdf_bytes,
-                file_name=f"LegalEase_Report_{selected_id}.pdf",
-                mime="application/pdf",
-                type="primary",
-                width="stretch",
+                    """
+                ),
+                unsafe_allow_html=True,
             )
 
     except APIError as exc:
@@ -145,8 +198,8 @@ else:
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
                     <div>
                         <div style="display:flex; align-items:center; gap:0.5rem;">
-                            <span style="font-size:1.1rem;">📄</span>
-                            <span style="font-size:1.02rem; font-weight:700; color:#101B35;">{html.escape(fname)}</span>
+                            <span style="display:inline-flex; color:#4F46E5;">{LUCIDE_SVG['file_text']}</span>
+                            <span style="font-size:1.02rem; font-weight:700; color:#111827;">{html.escape(fname)}</span>
                             <code style="font-size:0.75rem;">{html.escape(doc_id)}</code>
                         </div>
                         <div style="font-size:0.8rem; color:#748094; margin-top:0.2rem; margin-left:1.6rem;">

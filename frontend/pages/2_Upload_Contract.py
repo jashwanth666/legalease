@@ -53,15 +53,15 @@ with sc1:
     nda_path = sample_dir / "sample_nda.pdf"
     st.markdown(
         """
-        <div class="le-card" style="height:100%; border-top:3px solid #356AE6;">
+        <div class="le-card" style="height:100%; border-top:3px solid #4F46E5;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
-                <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:#356AE6;">Sample Agreement</span>
-                <span style="background:#EFF6FF; color:#1D4ED8; font-size:0.72rem; font-weight:700; padding:0.15rem 0.5rem; border-radius:999px;">PDF &bull; 2 Pages</span>
+                <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:#4F46E5;">Sample Agreement</span>
+                <span style="background:#EEF2FF; color:#4F46E5; font-size:0.72rem; font-weight:700; padding:0.15rem 0.5rem; border-radius:999px;">PDF &bull; 2 Pages</span>
             </div>
-            <div style="font-size:1.05rem; font-weight:700; color:#101B35; margin-bottom:0.25rem;">
+            <div style="font-size:1.05rem; font-weight:700; color:#111827; margin-bottom:0.25rem;">
                 Mutual Non-Disclosure Agreement (NDA)
             </div>
-            <div style="font-size:0.82rem; color:#748094; margin-bottom:1rem; line-height:1.45;">
+            <div style="font-size:0.82rem; color:#6B7280; margin-bottom:1rem; line-height:1.45;">
                 Standard bilateral NDA containing confidentiality definitions, exclusions, non-compete provisions, and jurisdiction clauses.
             </div>
         """,
@@ -70,7 +70,7 @@ with sc1:
     any_analyzing = any(d.get("processing_status") in {"queued", "processing"} for d in docs)
 
     if nda_path.exists():
-        if st.button("📥 Load Sample NDA", key="btn_load_sample_nda", width="stretch", disabled=any_analyzing):
+        if st.button("Use Sample NDA →", key="btn_load_sample_nda", width="stretch", disabled=any_analyzing):
             try:
                 resp = client.upload_document(
                     filename="sample_nda.pdf",
@@ -97,22 +97,22 @@ with sc2:
     srv_path = sample_dir / "sample_service_agreement.pdf"
     st.markdown(
         """
-        <div class="le-card" style="height:100%; border-top:3px solid #E87536;">
+        <div class="le-card" style="height:100%; border-top:3px solid #0D9488;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
-                <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:#E87536;">Complex Agreement</span>
-                <span style="background:#FFF7ED; color:#C2410C; font-size:0.72rem; font-weight:700; padding:0.15rem 0.5rem; border-radius:999px;">PDF &bull; 3 Pages</span>
+                <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:#0D9488;">Complex Agreement</span>
+                <span style="background:#CCFBF1; color:#0F766E; font-size:0.72rem; font-weight:700; padding:0.15rem 0.5rem; border-radius:999px;">PDF &bull; 3 Pages</span>
             </div>
-            <div style="font-size:1.05rem; font-weight:700; color:#101B35; margin-bottom:0.25rem;">
+            <div style="font-size:1.05rem; font-weight:700; color:#111827; margin-bottom:0.25rem;">
                 Master Services Agreement (MSA)
             </div>
-            <div style="font-size:0.82rem; color:#748094; margin-bottom:1rem; line-height:1.45;">
+            <div style="font-size:0.82rem; color:#6B7280; margin-bottom:1rem; line-height:1.45;">
                 Enterprise vendor agreement with stringent liability caps ($100), unilateral indemnity, AS-IS warranties, and 90-day auto-renewal.
             </div>
         """,
         unsafe_allow_html=True,
     )
     if srv_path.exists():
-        if st.button("📥 Load Sample Service Agreement", key="btn_load_sample_srv", width="stretch", disabled=any_analyzing):
+        if st.button("Use Sample Service Agreement →", key="btn_load_sample_srv", width="stretch", disabled=any_analyzing):
             try:
                 resp = client.upload_document(
                     filename="sample_service_agreement.pdf",
