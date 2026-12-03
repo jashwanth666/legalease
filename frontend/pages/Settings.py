@@ -32,6 +32,14 @@ _llm_badge_fg = "#065F46" if _llm_st in {"connected", "configured"} else "#991B1
 _curr_user = st.session_state.get("user") or {}
 _u_role = str(_curr_user.get("role", "employee")).replace("_", " ").title()
 _u_tenant = str(_curr_user.get("tenant_id", "default_tenant"))
+_max_mb = (health or {}).get("max_upload_size_mb", "N/A")
+_rate_backend = (health or {}).get("rate_limiter_backend", "unknown")
+
+# Derive observed embedding backend from analyzed documents if available (no fabricated status)
+_observed_emb = next(
+    (d.get("embedding_backend") for d in docs if d.get("embedding_backend")),
+    None,
+)
 
 b1_l, b1_r = st.columns(2, gap="medium")
 with b1_l:
@@ -45,13 +53,14 @@ with b1_l:
             <div class="le-card" style="background:#FFFFFF; padding:1.25rem 1.35rem; margin-bottom:0.85rem;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
                     <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; font-weight:700; color:#111827;">
-                        <span style="color:#4F46E5;">{LUCIDE_SVG['zap']}</span> Backend Health Status
+                        <span style="color:#4F46E5;">{LUCIDE_SVG['zap']}</span> Backend Health Status <span style="font-size:0.68rem; font-weight:600; color:#6B7280;">(Live)</span>
                     </div>
                     <span style="font-size:0.72rem; font-weight:700; background:{_h_bg}; color:{_h_fg}; padding:0.2rem 0.6rem; border-radius:999px;">{_h_txt}</span>
                 </div>
                 <div style="font-size:0.8rem; color:#6B7280; line-height:1.5;">
                     Service: <strong style="color:#111827;">{html.escape((health or {}).get('app', 'LegalEase'))}</strong> v<code>{html.escape((health or {}).get('version', '1.0'))}</code> &bull;
-                    Vault: <strong style="color:#111827;">{len(docs)}</strong> contracts
+                    Vault: <strong style="color:#111827;">{len(docs)}</strong> contracts &bull;
+                    Max Upload: <strong>{html.escape(str(_max_mb))} MB</strong>
                 </div>
             </div>
             """
@@ -65,13 +74,13 @@ with b1_r:
             <div class="le-card" style="background:#FFFFFF; padding:1.25rem 1.35rem; margin-bottom:0.85rem;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
                     <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; font-weight:700; color:#111827;">
-                        <span style="color:#0D9488;">{LUCIDE_SVG['shield_alert']}</span> Active LLM Provider
+                        <span style="color:#0D9488;">{LUCIDE_SVG['shield_alert']}</span> Active LLM Provider <span style="font-size:0.68rem; font-weight:600; color:#6B7280;">(Live Config)</span>
                     </div>
                     <span style="font-size:0.72rem; font-weight:700; background:{_llm_badge_bg}; color:{_llm_badge_fg}; padding:0.2rem 0.6rem; border-radius:999px;">{html.escape(_llm_st.title())}</span>
                 </div>
                 <div style="font-size:0.8rem; color:#6B7280; line-height:1.5;">
                     Engine: <strong style="color:#111827;">{html.escape(_active_llm)}</strong> &bull;
-                    Deterministic fallback protected
+                    Deterministic fallback available
                 </div>
             </div>
             """
@@ -81,6 +90,9 @@ with b1_r:
 
 b2_l, b2_r = st.columns(2, gap="medium")
 with b2_l:
+    _emb_badge = html.escape(_observed_emb) if _observed_emb else "Architecture Spec"
+    _emb_badge_bg = "#ECFDF5" if _observed_emb else "#F3F4F6"
+    _emb_badge_fg = "#065F46" if _observed_emb else "#374151"
     st.markdown(
         clean_html(
             f"""
@@ -89,10 +101,10 @@ with b2_l:
                     <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; font-weight:700; color:#111827;">
                         <span style="color:#4F46E5;">{LUCIDE_SVG['file_stack']}</span> Embedding &amp; Vector Index
                     </div>
-                    <span style="font-size:0.72rem; font-weight:700; background:#EEF2FF; color:#4F46E5; padding:0.2rem 0.6rem; border-radius:999px;">FAISS Ready</span>
+                    <span style="font-size:0.72rem; font-weight:700; background:{_emb_badge_bg}; color:{_emb_badge_fg}; padding:0.2rem 0.6rem; border-radius:999px;">{_emb_badge}</span>
                 </div>
                 <div style="font-size:0.8rem; color:#6B7280; line-height:1.5;">
-                    Model: <code>all-MiniLM-L6-v2</code> &bull; Source: <code>data/reference_templates/</code>
+                    Configured: <code>all-MiniLM-L6-v2</code> / FAISS &bull; Run rebuild in <em>FAISS Vector Index</em> tab to verify
                 </div>
             </div>
             """
@@ -106,12 +118,12 @@ with b2_r:
             <div class="le-card" style="background:#FFFFFF; padding:1.25rem 1.35rem; margin-bottom:1rem;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
                     <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; font-weight:700; color:#111827;">
-                        <span style="color:#0D9488;">{LUCIDE_SVG['check_circle']}</span> Security &amp; Tenant Posture
+                        <span style="color:#0D9488;">{LUCIDE_SVG['check_circle']}</span> Session &amp; Security Architecture
                     </div>
-                    <span style="font-size:0.72rem; font-weight:700; background:#ECFDF5; color:#065F46; padding:0.2rem 0.6rem; border-radius:999px;">{html.escape(_u_role)}</span>
+                    <span style="font-size:0.72rem; font-weight:700; background:#EEF2FF; color:#4F46E5; padding:0.2rem 0.6rem; border-radius:999px;">{html.escape(_u_role)}</span>
                 </div>
                 <div style="font-size:0.8rem; color:#6B7280; line-height:1.5;">
-                    Tenant: <code>{html.escape(_u_tenant)}</code> &bull; HS256 JWT + Argon2id RBAC
+                    Tenant: <code>{html.escape(_u_tenant)}</code> &bull; Limiter: <code>{html.escape(str(_rate_backend))}</code> &bull; Auth: HS256 JWT + Argon2id
                 </div>
             </div>
             """

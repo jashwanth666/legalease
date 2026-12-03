@@ -247,8 +247,8 @@ with a_left:
 with a_right:
     bars = _build_activity_bars(docs)
     render_stitch_activity_chart(
-        title="Contract Analysis Activity",
-        subtitle="7-day ingestion and AI review volume",
+        title="Contract Upload Activity",
+        subtitle="7-day document upload volume (by upload date)",
         bars=bars,
     )
 

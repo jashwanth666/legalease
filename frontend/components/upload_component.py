@@ -115,14 +115,35 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
             ext = uploaded_file.name.rsplit(".", 1)[-1].upper() if "." in uploaded_file.name else "UNKNOWN"
             now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
             exceeds_limit = len(raw_bytes) > max_upload_mb * 1024 * 1024
-            val_label = "Exceeds Limit" if exceeds_limit else "100% Validated"
-            val_color = "#DC2626" if exceeds_limit else "#0D9488"
+            is_empty = len(raw_bytes) == 0
+            valid_ext = ext in {"PDF", "DOCX"}
+            precheck_ok = (not exceeds_limit) and (not is_empty) and valid_ext
+            if exceeds_limit:
+                val_label = "Exceeds Size Limit"
+                val_color = "#DC2626"
+                stage_badge_bg, stage_badge_fg, stage_badge_border = "#FEF2F2", "#991B1B", "#FECACA"
+                stage_badge_txt = "Size Limit Failed"
+            elif is_empty:
+                val_label = "Empty File (0 B)"
+                val_color = "#DC2626"
+                stage_badge_bg, stage_badge_fg, stage_badge_border = "#FEF2F2", "#991B1B", "#FECACA"
+                stage_badge_txt = "Invalid File"
+            elif not valid_ext:
+                val_label = "Unsupported Format"
+                val_color = "#DC2626"
+                stage_badge_bg, stage_badge_fg, stage_badge_border = "#FEF2F2", "#991B1B", "#FECACA"
+                stage_badge_txt = "Unsupported Type"
+            else:
+                val_label = "Size Limit Passed"
+                val_color = "#0D9488"
+                stage_badge_bg, stage_badge_fg, stage_badge_border = "#EEF2FF", "#4F46E5", "#C7D2FE"
+                stage_badge_txt = "Staged Locally"
 
             staged_html = f"""
             <div style="background:#FFFFFF; border:1px solid #E5E7EB; border-radius:14px; padding:1.25rem; box-shadow:0 1px 2px rgba(17,24,39,0.03); margin-bottom:0.75rem;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
                     <span style="font-size:0.72rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:#6B7280;">STAGED DOCUMENT</span>
-                    <span style="background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0; padding:0.18rem 0.6rem; border-radius:999px; font-size:0.72rem; font-weight:700;">Ready for Upload</span>
+                    <span style="background:{stage_badge_bg}; color:{stage_badge_fg}; border:1px solid {stage_badge_border}; padding:0.18rem 0.6rem; border-radius:999px; font-size:0.72rem; font-weight:700;">{stage_badge_txt}</span>
                 </div>
                 <div style="background:#F8FAFC; border:1px solid #E5E7EB; border-radius:10px; padding:0.85rem; margin-bottom:0.9rem; display:flex; align-items:center; gap:0.75rem;">
                     <div style="width:36px; height:36px; border-radius:8px; background:#EEF2FF; color:#4F46E5; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
@@ -134,24 +155,27 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
                     </div>
                 </div>
                 <div style="display:flex; justify-content:space-between; font-size:0.76rem; font-weight:600; margin-bottom:0.35rem;">
-                    <span style="color:#374151;">Schema &amp; Integrity Validation</span>
+                    <span style="color:#374151;">Client Pre-Check (Size &amp; Extension)</span>
                     <span style="color:{val_color};">{val_label}</span>
                 </div>
-                <div style="width:100%; height:6px; background:#E5E7EB; border-radius:999px; overflow:hidden;">
+                <div style="width:100%; height:6px; background:#E5E7EB; border-radius:999px; overflow:hidden; margin-bottom:0.4rem;">
                     <div style="width:100%; height:100%; background:{val_color}; border-radius:999px;"></div>
                 </div>
+                <div style="font-size:0.71rem; color:#6B7280;">Server-side parsing &amp; content validation run upon upload.</div>
             </div>
             """
             st.markdown(_clean_html(staged_html), unsafe_allow_html=True)
 
             if exceeds_limit:
                 st.error(f"File exceeds the {max_upload_mb} MB upload limit ({_format_size(len(raw_bytes))}).")
+            elif not precheck_ok:
+                st.error("Please select a non-empty PDF or DOCX file.")
 
             if st.button(
                 "Confirm & Upload Contract to Vault",
                 type="primary",
                 width="stretch",
-                disabled=exceeds_limit or analysis_in_progress,
+                disabled=(not precheck_ok) or analysis_in_progress,
             ):
                 with st.spinner("Extracting text layers, checking integrity, and indexing document..."):
                     try:

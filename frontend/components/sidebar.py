@@ -87,6 +87,27 @@ header[data-testid="stHeader"] {
     transition: width 0.2s ease, min-width 0.2s ease !important;
 }
 
+/* Mobile responsiveness: allow sidebar to collapse cleanly without squeezing 390px viewports */
+@media (max-width: 768px) {
+    [data-testid="stSidebar"][aria-expanded="false"] {
+        width: 0px !important;
+        min-width: 0px !important;
+        border-right: none !important;
+        box-shadow: none !important;
+        overflow: hidden !important;
+    }
+    [data-testid="stSidebar"][aria-expanded="true"] {
+        width: 260px !important;
+        min-width: 260px !important;
+        z-index: 999 !important;
+    }
+    .main .block-container {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+        padding-top: 2.75rem !important;
+    }
+}
+
 [data-testid="stSidebar"] * {
     color: #F8FAFC;
 }
