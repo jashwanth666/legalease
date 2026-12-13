@@ -232,8 +232,23 @@ div[data-baseweb="input"]:focus-within {
 }
 
 div[data-baseweb="input"] input {
-    color: #101B35 !important;
+    color: #111827 !important;
     font-size: 0.9rem !important;
+}
+
+div[data-baseweb="input"] input:-webkit-autofill,
+div[data-baseweb="input"] input:-webkit-autofill:hover,
+div[data-baseweb="input"] input:-webkit-autofill:focus,
+div[data-baseweb="input"] input:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+    -webkit-text-fill-color: #111827 !important;
+    caret-color: #111827 !important;
+    transition: background-color 5000s ease-in-out 0s;
+}
+
+[data-testid="stForm"] {
+    border: none !important;
+    padding: 0 !important;
 }
 
 .stButton button[kind="primary"] {
@@ -393,7 +408,7 @@ def render_auth_view(client: LegalEaseAPIClient) -> None:
             </div>
             <div class="le-brand-footer">
                 {_SVG_SHIELD_CHECK}
-                <span>Tenant-isolated workspaces &bull; Encrypted document vault</span>
+                <span>Tenant-isolated workspaces &bull; Scoped document vault</span>
             </div>
         </div>
         """
@@ -415,42 +430,42 @@ def render_auth_view(client: LegalEaseAPIClient) -> None:
                 unsafe_allow_html=True,
             )
 
-            st.markdown(clean_html(f'<div class="le-input-label">{_SVG_MAIL}<span>Work Email</span></div>'), unsafe_allow_html=True)
-            login_email = st.text_input(
-                "Work Email",
-                key="login_email_input",
-                placeholder="counsel@enterprise.com",
-                label_visibility="collapsed",
-            )
+            with st.form("login_form", clear_on_submit=False):
+                st.markdown(clean_html(f'<div class="le-input-label">{_SVG_MAIL}<span>Work Email</span></div>'), unsafe_allow_html=True)
+                login_email = st.text_input(
+                    "Work Email",
+                    key="login_email_input",
+                    placeholder="counsel@enterprise.com",
+                    autocomplete="email",
+                    label_visibility="collapsed",
+                )
 
-            st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-            st.markdown(clean_html(f'<div class="le-input-label">{_SVG_LOCK}<span>Password</span></div>'), unsafe_allow_html=True)
-            login_password = st.text_input(
-                "Password",
-                type="password",
-                key="login_pw_input",
-                placeholder="Enter your password",
-                label_visibility="collapsed",
-            )
+                st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+                st.markdown(clean_html(f'<div class="le-input-label">{_SVG_LOCK}<span>Password</span></div>'), unsafe_allow_html=True)
+                login_password = st.text_input(
+                    "Password",
+                    type="password",
+                    key="login_pw_input",
+                    placeholder="Enter your password",
+                    autocomplete="current-password",
+                    label_visibility="collapsed",
+                )
 
-            st.markdown("<div style='height:4px;'></div>", unsafe_allow_html=True)
-            rem_col, forgot_col = st.columns([1.2, 1], vertical_alignment="center")
-            with rem_col:
-                st.checkbox("Remember me", value=True, key="login_remember_me")
-            with forgot_col:
-                if st.button("Forgot password?", type="secondary", use_container_width=True, key="forgot_pw_btn"):
-                    st.info("Contact your workspace administrator to reset your account credentials.")
+                st.markdown("<div style='height:4px;'></div>", unsafe_allow_html=True)
+                submitted = st.form_submit_button("Sign In", type="primary", use_container_width=True)
+                if submitted:
+                    if not login_email.strip() or not login_password:
+                        st.error("Please enter both your work email and password.")
+                    else:
+                        with st.spinner("Authenticating workspace..."):
+                            try:
+                                res = client.login(login_email.strip(), login_password)
+                                _complete_login(client, res.get("access_token"))
+                            except APIError as exc:
+                                st.error(exc.message)
 
-            if st.button("Sign In", type="primary", use_container_width=True, key="login_submit_btn"):
-                if not login_email.strip() or not login_password:
-                    st.error("Please enter both your work email and password.")
-                else:
-                    with st.spinner("Authenticating workspace..."):
-                        try:
-                            res = client.login(login_email.strip(), login_password)
-                            _complete_login(client, res.get("access_token"))
-                        except APIError as exc:
-                            st.error(exc.message)
+            if st.button("Forgot password?", type="secondary", use_container_width=True, key="forgot_pw_btn"):
+                st.info("Contact your workspace administrator to reset your account credentials.")
 
             st.markdown('<div class="le-or-divider">OR</div>', unsafe_allow_html=True)
 
@@ -467,8 +482,11 @@ def render_auth_view(client: LegalEaseAPIClient) -> None:
         elif mode == "register":
             st.markdown(
                 clean_html(
-                    """
-                    <div class="le-auth-pill">⚖️ LegalEase</div>
+                    f"""
+                    <div class="le-auth-pill" style="display:inline-flex;align-items:center;gap:0.4rem;">
+                        <span style="display:inline-flex;color:#4F46E5;">{_SVG_SCALE}</span>
+                        <span>LegalEase</span>
+                    </div>
                     <h1 class="le-auth-heading">Create Account</h1>
                     <p class="le-auth-sub">Provision a private workspace for contract review.</p>
                     """
@@ -476,32 +494,34 @@ def render_auth_view(client: LegalEaseAPIClient) -> None:
                 unsafe_allow_html=True,
             )
 
-            reg_name = st.text_input("Full Name", key="reg_name_input", placeholder="Jashwanth R")
-            reg_email = st.text_input("Work Email", key="reg_email_input", placeholder="counsel@enterprise.com")
-            reg_password = st.text_input(
-                "Password (minimum 8 characters)",
-                type="password",
-                key="reg_pw_input",
-                placeholder="At least 8 characters",
-            )
+            with st.form("register_form", clear_on_submit=False):
+                reg_name = st.text_input("Full Name", key="reg_name_input", placeholder="Jashwanth R", autocomplete="name")
+                reg_email = st.text_input("Work Email", key="reg_email_input", placeholder="counsel@enterprise.com", autocomplete="email")
+                reg_password = st.text_input(
+                    "Password (minimum 8 characters)",
+                    type="password",
+                    key="reg_pw_input",
+                    placeholder="At least 8 characters",
+                    autocomplete="new-password",
+                )
 
-            if st.button("Create Account", type="primary", use_container_width=True, key="reg_submit_btn"):
-                if not reg_name.strip() or not reg_email.strip() or not reg_password:
-                    st.error("All fields are required.")
-                elif len(reg_password) < 8:
-                    st.error("Password must be at least 8 characters long.")
-                else:
-                    with st.spinner("Creating workspace account..."):
-                        try:
-                            client.register(
-                                email=reg_email.strip(),
-                                password=reg_password,
-                                full_name=reg_name.strip(),
-                            )
-                            res = client.login(reg_email.strip(), reg_password)
-                            _complete_login(client, res.get("access_token"))
-                        except APIError as exc:
-                            st.error(exc.message)
+                if st.form_submit_button("Create Account", type="primary", use_container_width=True):
+                    if not reg_name.strip() or not reg_email.strip() or not reg_password:
+                        st.error("All fields are required.")
+                    elif len(reg_password) < 8:
+                        st.error("Password must be at least 8 characters long.")
+                    else:
+                        with st.spinner("Creating workspace account..."):
+                            try:
+                                client.register(
+                                    email=reg_email.strip(),
+                                    password=reg_password,
+                                    full_name=reg_name.strip(),
+                                )
+                                res = client.login(reg_email.strip(), reg_password)
+                                _complete_login(client, res.get("access_token"))
+                            except APIError as exc:
+                                st.error(exc.message)
 
             st.markdown('<div class="le-or-divider">OR</div>', unsafe_allow_html=True)
 
@@ -512,8 +532,11 @@ def render_auth_view(client: LegalEaseAPIClient) -> None:
         elif mode == "bootstrap":
             st.markdown(
                 clean_html(
-                    """
-                    <div class="le-auth-pill">⚖️ LegalEase</div>
+                    f"""
+                    <div class="le-auth-pill" style="display:inline-flex;align-items:center;gap:0.4rem;">
+                        <span style="display:inline-flex;color:#4F46E5;">{_SVG_SCALE}</span>
+                        <span>LegalEase</span>
+                    </div>
                     <h1 class="le-auth-heading">System Admin Setup</h1>
                     <p class="le-auth-sub">Initialize the primary administrator account for this server.</p>
                     """
@@ -521,31 +544,32 @@ def render_auth_view(client: LegalEaseAPIClient) -> None:
                 unsafe_allow_html=True,
             )
 
-            boot_name = st.text_input("Administrator Full Name", key="boot_name_input", placeholder="System Admin")
-            boot_email = st.text_input("Administrator Email", key="boot_email_input", placeholder="admin@enterprise.com")
-            boot_pw = st.text_input("Password (minimum 8 characters)", type="password", key="boot_pw_input", placeholder="At least 8 characters")
-            boot_secret = st.text_input("Bootstrap Secret Key", type="password", key="boot_secret_input", placeholder="Enter ADMIN_BOOTSTRAP_SECRET")
-            boot_tenant = st.text_input("Organization Workspace", value="tenant_admin", key="boot_tenant_input")
+            with st.form("bootstrap_form", clear_on_submit=False):
+                boot_name = st.text_input("Administrator Full Name", key="boot_name_input", placeholder="System Admin", autocomplete="name")
+                boot_email = st.text_input("Administrator Email", key="boot_email_input", placeholder="admin@enterprise.com", autocomplete="email")
+                boot_pw = st.text_input("Password (minimum 8 characters)", type="password", key="boot_pw_input", placeholder="At least 8 characters", autocomplete="new-password")
+                boot_secret = st.text_input("Bootstrap Secret Key", type="password", key="boot_secret_input", placeholder="Enter ADMIN_BOOTSTRAP_SECRET", autocomplete="off")
+                boot_tenant = st.text_input("Organization Workspace", value="tenant_admin", key="boot_tenant_input", autocomplete="organization")
 
-            if st.button("Initialize Administrator", type="primary", use_container_width=True, key="boot_submit_btn"):
-                if not boot_email or not boot_pw or not boot_secret:
-                    st.error("Email, password, and bootstrap secret are required.")
-                elif len(boot_pw) < 8:
-                    st.error("Password must be at least 8 characters long.")
-                else:
-                    with st.spinner("Initializing system administrator..."):
-                        try:
-                            client.bootstrap_admin(
-                                email=boot_email.strip(),
-                                password=boot_pw,
-                                full_name=boot_name.strip() or "Administrator",
-                                bootstrap_secret=boot_secret.strip(),
-                                tenant_id=boot_tenant.strip() or "tenant_admin",
-                            )
-                            res = client.login(boot_email.strip(), boot_pw)
-                            _complete_login(client, res.get("access_token"))
-                        except APIError as exc:
-                            st.error(exc.message)
+                if st.form_submit_button("Initialize Administrator", type="primary", use_container_width=True):
+                    if not boot_email or not boot_pw or not boot_secret:
+                        st.error("Email, password, and bootstrap secret are required.")
+                    elif len(boot_pw) < 8:
+                        st.error("Password must be at least 8 characters long.")
+                    else:
+                        with st.spinner("Initializing system administrator..."):
+                            try:
+                                client.bootstrap_admin(
+                                    email=boot_email.strip(),
+                                    password=boot_pw,
+                                    full_name=boot_name.strip() or "Administrator",
+                                    bootstrap_secret=boot_secret.strip(),
+                                    tenant_id=boot_tenant.strip() or "tenant_admin",
+                                )
+                                res = client.login(boot_email.strip(), boot_pw)
+                                _complete_login(client, res.get("access_token"))
+                            except APIError as exc:
+                                st.error(exc.message)
 
             st.markdown('<div class="le-or-divider">OR</div>', unsafe_allow_html=True)
 

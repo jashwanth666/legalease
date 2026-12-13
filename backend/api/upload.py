@@ -2,14 +2,17 @@
 
 import logging
 from pathlib import Path
+import re
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.agents.extraction_agent import ExtractionAgent
 from backend.api.access import document_scope, get_accessible_document
+from backend.api.auth import check_rate_limit
 from backend.auth.deps import get_current_user
 from backend.config import Settings, get_settings
 from backend.database import Document, RiskAssessment, User, get_db
@@ -38,7 +41,10 @@ _extraction_agent = ExtractionAgent()
 
 
 def _generate_document_id() -> str:
-    return f"DOC-{uuid4().hex[:8].upper()}"
+    return f"DOC-{uuid4().hex[:16].upper()}"
+
+
+_SAFE_TENANT_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 async def _read_upload_in_chunks(
@@ -74,6 +80,8 @@ async def upload_contract(
     settings: Settings = Depends(get_settings),
 ):
     """Validate, securely store, and extract location-referenced text from an uploaded PDF/DOCX."""
+    check_rate_limit("upload", f"user:{current_user.id}", max_attempts=60, window_seconds=60.0)
+
     safe_name = sanitize_filename(file.filename)
     ext = Path(safe_name).suffix.lower()
     if ext not in {".pdf", ".docx"}:
@@ -84,44 +92,54 @@ async def upload_contract(
 
     raw_bytes = await _read_upload_in_chunks(file, settings.max_upload_size_bytes)
 
-    try:
+    tenant_id = (current_user.tenant_id or "default_tenant").strip()
+    if not _SAFE_TENANT_RE.match(tenant_id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid organization tenant identifier.",
+        )
+
+    def _validate_write_and_extract():
         validated = validate_uploaded_document(
             filename=file.filename,
             content=raw_bytes,
             max_size_bytes=settings.max_upload_size_bytes,
         )
-    except DocumentValidationError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+        doc_id = _generate_document_id()
+        s_filename = f"{doc_id}{validated.extension}"
+        if tenant_id != "default_tenant":
+            tenant_upload_dir = settings.upload_dir / tenant_id
+            tenant_upload_dir.mkdir(parents=True, exist_ok=True)
+            s_path = resolve_contained_path(settings.upload_dir, tenant_upload_dir / s_filename, tenant_id=tenant_id)
+        else:
+            s_path = resolve_contained_path(settings.upload_dir, settings.upload_dir / s_filename)
 
-    tenant_id = current_user.tenant_id
-    document_id = _generate_document_id()
-    stored_filename = f"{document_id}{validated.extension}"
-    
-    if tenant_id and tenant_id != "default_tenant":
-        tenant_upload_dir = settings.upload_dir / tenant_id
-        tenant_upload_dir.mkdir(parents=True, exist_ok=True)
-        stored_path = resolve_contained_path(settings.upload_dir, tenant_upload_dir / stored_filename, tenant_id=tenant_id)
-    else:
-        stored_path = resolve_contained_path(settings.upload_dir, settings.upload_dir / stored_filename)
+        settings.ensure_directories()
+        s_path.write_bytes(raw_bytes)
+        try:
+            ext_payload = _extraction_agent.run(
+                file_path=s_path,
+                document_id=doc_id,
+                filename=validated.safe_filename,
+                file_type=validated.file_type,
+                extracted_dir=settings.extracted_dir,
+            )
+            return validated, doc_id, s_filename, s_path, ext_payload
+        except Exception:
+            if s_path.exists():
+                s_path.unlink(missing_ok=True)
+            raise
 
     try:
-        settings.ensure_directories()
-        stored_path.write_bytes(raw_bytes)
-        extracted = _extraction_agent.run(
-            file_path=stored_path,
-            document_id=document_id,
-            filename=validated.safe_filename,
-            file_type=validated.file_type,
-            extracted_dir=settings.extracted_dir,
+        validated, document_id, stored_filename, stored_path, extracted = await run_in_threadpool(
+            _validate_write_and_extract
         )
+    except DocumentValidationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     except DocumentExtractionError as exc:
-        if stored_path.exists():
-            stored_path.unlink(missing_ok=True)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except Exception as exc:
-        if stored_path.exists():
-            stored_path.unlink(missing_ok=True)
-        logger.exception("Unexpected error processing upload %s", document_id)
+        logger.exception("Unexpected error processing upload for user=%s", current_user.email)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to store or extract uploaded document.",

@@ -167,3 +167,31 @@ def test_health_distinguishes_configured_connected_and_unavailable():
             failed = client.get("/health?verify_llm=true").json()
             assert failed["llm_status"] == "unavailable"
             assert "Groq" in failed["llm_status_detail"]
+
+
+def test_pipeline_nodes_select_groq_when_configured():
+    """Pipeline runtime resolution must route to Groq when GROQ_API_KEY is configured."""
+    from backend.graph.nodes import _resolve_runtime_paths
+
+    groq_only = Settings(
+        groq_api_key="gsk_pipeline_test_key",
+        groq_model="qwen/qwen3.8-27b",
+        gemini_api_key="",
+    )
+    with patch("backend.graph.nodes.get_settings", return_value=groq_only), patch(
+        "backend.services.llm_service.get_settings", return_value=groq_only
+    ):
+        resolved = _resolve_runtime_paths(
+            {
+                "runtime_config": {
+                    "groq_api_key": groq_only.groq_api_key,
+                    "groq_model": groq_only.groq_model,
+                    "gemini_api_key": "",
+                    "gemini_model": groq_only.gemini_model,
+                }
+            }
+        )
+        llm = LLMService(api_key=resolved["api_key"], model_name=resolved["model_name"])
+        assert llm.provider == "groq"
+        assert llm.model_name == "qwen/qwen3.8-27b"
+        assert llm.is_available is True

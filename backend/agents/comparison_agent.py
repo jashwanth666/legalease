@@ -206,7 +206,8 @@ class ComparisonAgent:
         for clause in clause_list:
             cls = class_map.get(clause.clause_id)
             category = cls.category if cls else clause.category
-            matches = self.retriever.retrieve_for_clause(
+            matches = await asyncio.to_thread(
+                self.retriever.retrieve_for_clause,
                 clause_text=clause.original_text,
                 category=category,
                 contract_type=contract_type,

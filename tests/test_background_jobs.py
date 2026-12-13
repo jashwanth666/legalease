@@ -39,6 +39,7 @@ def job_env(tmp_path: Path):
     settings = _JobTestSettings(
         test_root=tmp_path,
         database_url=f"sqlite:///{db_path.as_posix()}",
+        groq_api_key="",
         gemini_api_key="",
     )
     settings.ensure_directories()
@@ -176,6 +177,7 @@ def test_stale_job_recovery_on_startup(tmp_path: Path):
     settings = _JobTestSettings(
         test_root=tmp_path,
         database_url=f"sqlite:///{db_path.as_posix()}",
+        groq_api_key="",
         gemini_api_key="",
     )
     settings.ensure_directories()

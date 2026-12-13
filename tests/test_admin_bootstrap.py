@@ -50,6 +50,7 @@ def bootstrap_env(tmp_path: Path):
     settings = _BootstrapTestSettings(
         test_root=tmp_path,
         database_url=f"sqlite:///{db_path.as_posix()}",
+        groq_api_key="",
         gemini_api_key="",
         jwt_secret_key="test-secret-key-for-bootstrap-testing-32bytes!",
         admin_bootstrap_secret="correct-bootstrap-secret-phrase-456",
@@ -141,6 +142,7 @@ def test_bootstrap_admin_unconfigured_secret_rejected(tmp_path: Path):
     settings = _BootstrapTestSettings(
         test_root=tmp_path,
         database_url=f"sqlite:///{db_path.as_posix()}",
+        groq_api_key="",
         gemini_api_key="",
         jwt_secret_key="test-secret-key-for-bootstrap-testing-32bytes!",
         admin_bootstrap_secret="",  # Unconfigured!
@@ -212,6 +214,7 @@ def test_bootstrap_state_persists_across_restart(tmp_path: Path):
     settings = _BootstrapTestSettings(
         test_root=tmp_path,
         database_url=f"sqlite:///{db_path.as_posix()}",
+        groq_api_key="",
         gemini_api_key="",
         jwt_secret_key="test-secret-key-for-bootstrap-testing-32bytes!",
         admin_bootstrap_secret="persistent-secret-12345",

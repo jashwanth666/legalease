@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     redis_url: str = ""
     require_redis_in_production: bool = True
     allow_inmemory_rate_limiter_in_production: bool = False
+    trust_proxy_headers: bool = False
     allowed_origins: str = "http://localhost:8501,http://127.0.0.1:8501"
 
     def validate_production_security(self) -> None:

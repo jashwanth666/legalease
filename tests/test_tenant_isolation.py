@@ -45,6 +45,7 @@ def isolation_env(tmp_path: Path):
     settings = _IsolationTestSettings(
         test_root=tmp_path,
         database_url=f"sqlite:///{db_path.as_posix()}",
+        groq_api_key="",
         gemini_api_key="",
     )
     settings.ensure_directories()

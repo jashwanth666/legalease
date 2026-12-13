@@ -61,6 +61,14 @@ class AdminBootstrapRequest(BaseModel):
     bootstrap_secret: str = Field(..., min_length=1, description="One-time administrator bootstrap secret.")
     tenant_id: str | None = Field(default="tenant_admin", max_length=64, description="Initial administrator workspace/tenant.")
 
+    @field_validator("tenant_id")
+    @classmethod
+    def validate_tenant_id(cls, v: str | None) -> str:
+        clean = (v or "tenant_admin").strip()
+        if not re.match(r"^[A-Za-z0-9_-]{1,64}$", clean):
+            raise ValueError("tenant_id must be 1-64 alphanumeric, underscore, or hyphen characters.")
+        return clean
+
     @field_validator("email")
     @classmethod
     def validate_email_format(cls, v: str) -> str:

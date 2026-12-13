@@ -935,8 +935,8 @@ class SummaryAgent:
             "deterministic_fallback",
         )
 
-    async def _agenerate_with_gemini(
-        self,
+    @staticmethod
+    def _build_gemini_summary_prompt(
         filename: str,
         contract_type: str,
         overview: RiskOverview,
@@ -952,11 +952,12 @@ class SummaryAgent:
         risk_lines = [
             f"- {r['clause_id']} ({_format_location_label(r)}, {str(r['risk_level']).upper()}"
             + (f" {r['risk_score']}/100" if r.get("risk_score") is not None else "")
-            + f"): {r['risk_title']} — {wrap_untrusted_contract_text(r['explanation'])}"
+            + "): "
+            + wrap_untrusted_contract_text(f"{r['risk_title']} — {r['explanation']}")
             for r in top_risks
         ]
         comp_lines = [
-            f"- {c['clause_id']} vs {c['reference_source']}: {'; '.join(c.get('differences', []))}"
+            f"- {c['clause_id']} vs {c['reference_source']}: {wrap_untrusted_contract_text('; '.join(c.get('differences', [])))}"
             for c in comparison_results[:5]
         ]
         missing_lines = [
@@ -964,8 +965,8 @@ class SummaryAgent:
             for m in missing_clauses.get("missing_categories", [])
         ]
 
-        user_prompt = (
-            f"Document: {filename}\n"
+        return (
+            f"Document: {wrap_untrusted_contract_text(filename)}\n"
             f"Detected Type: {contract_type}\n"
             f"Illustrative Overall Risk Score: {overview.overall_risk_score}/100 ({overview.overall_risk_level.upper()})\n"
             f"Clause Counts: Critical={overview.critical_count}, High={overview.high_count}, "
@@ -974,6 +975,19 @@ class SummaryAgent:
             f"Verified Risk Findings:\n{chr(10).join(risk_lines) or 'None'}\n\n"
             f"Verified Template Differences:\n{chr(10).join(comp_lines) or 'None'}\n\n"
             f"Missing Categories:\n{chr(10).join(missing_lines) or 'None detected'}\n"
+        )
+
+    async def _agenerate_with_gemini(
+        self,
+        filename: str,
+        contract_type: str,
+        overview: RiskOverview,
+        risk_results: list[dict[str, Any]],
+        comparison_results: list[dict[str, Any]],
+        missing_clauses: dict[str, Any],
+    ) -> str:
+        user_prompt = self._build_gemini_summary_prompt(
+            filename, contract_type, overview, risk_results, comparison_results, missing_clauses
         )
         body = await self.llm_service.ainvoke_text(SUMMARY_SYSTEM_PROMPT, user_prompt)
         return f"{body}\n\nDisclaimer: {LEGAL_DISCLAIMER}"
@@ -987,36 +1001,8 @@ class SummaryAgent:
         comparison_results: list[dict[str, Any]],
         missing_clauses: dict[str, Any],
     ) -> str:
-        top_risks = sorted(
-            risk_results,
-            key=lambda r: (r.get("risk_score") if r.get("risk_score") is not None else -1.0),
-            reverse=True,
-        )[:5]
-        risk_lines = [
-            f"- {r['clause_id']} ({_format_location_label(r)}, {str(r['risk_level']).upper()}"
-            + (f" {r['risk_score']}/100" if r.get("risk_score") is not None else "")
-            + f"): {r['risk_title']} — {wrap_untrusted_contract_text(r['explanation'])}"
-            for r in top_risks
-        ]
-        comp_lines = [
-            f"- {c['clause_id']} vs {c['reference_source']}: {'; '.join(c.get('differences', []))}"
-            for c in comparison_results[:5]
-        ]
-        missing_lines = [
-            f"- {m['category']} ({m['status']}): {m['explanation']}"
-            for m in missing_clauses.get("missing_categories", [])
-        ]
-
-        user_prompt = (
-            f"Document: {filename}\n"
-            f"Detected Type: {contract_type}\n"
-            f"Illustrative Overall Risk Score: {overview.overall_risk_score}/100 ({overview.overall_risk_level.upper()})\n"
-            f"Clause Counts: Critical={overview.critical_count}, High={overview.high_count}, "
-            f"Medium={overview.medium_count}, Low={overview.low_count}, "
-            f"Uncertain={overview.uncertain_count}, NoNotablePattern={overview.no_notable_risk_count}\n\n"
-            f"Verified Risk Findings:\n{chr(10).join(risk_lines) or 'None'}\n\n"
-            f"Verified Template Differences:\n{chr(10).join(comp_lines) or 'None'}\n\n"
-            f"Missing Categories:\n{chr(10).join(missing_lines) or 'None detected'}\n"
+        user_prompt = self._build_gemini_summary_prompt(
+            filename, contract_type, overview, risk_results, comparison_results, missing_clauses
         )
         body = self.llm_service.invoke_text(SUMMARY_SYSTEM_PROMPT, user_prompt)
         return f"{body}\n\nDisclaimer: {LEGAL_DISCLAIMER}"

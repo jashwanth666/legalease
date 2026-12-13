@@ -45,6 +45,7 @@ def auth_client(tmp_path: Path):
     settings = _AuthTestSettings(
         test_root=tmp_path,
         database_url=f"sqlite:///{db_path.as_posix()}",
+        groq_api_key="",
         gemini_api_key="",
         jwt_secret_key="test-secret-key-for-unit-testing-32bytes!",
         admin_bootstrap_secret="test-bootstrap-secret-1234567890",
@@ -600,13 +601,21 @@ def test_authenticated_user_can_change_password(auth_client):
     )
     assert same.status_code == 400
 
-    # Valid rotation succeeds
+    # Valid rotation succeeds and revokes prior token
     ok = client.post(
         "/api/auth/change-password",
         json={"current_password": "OldPassword123!", "new_password": "NewPassword123!"},
         headers=headers,
     )
     assert ok.status_code == 200
+    assert ok.json().get("access_token")
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
+    new_headers = {"Authorization": f"Bearer {ok.json()['access_token']}"}
+    assert client.get("/api/auth/me", headers=new_headers).status_code == 200
+
+    # Logout revokes even Bearer tokens via token_version bump
+    assert client.post("/api/auth/logout", headers=new_headers).status_code == 200
+    assert client.get("/api/auth/me", headers=new_headers).status_code == 401
 
     # Old password fails, new password succeeds
     assert client.post(
@@ -617,3 +626,28 @@ def test_authenticated_user_can_change_password(auth_client):
         "/api/auth/login",
         json={"email": "pw_rotator@legalcorp.com", "password": "NewPassword123!"},
     ).status_code == 200
+
+
+def test_legacy_token_without_version_is_revoked_on_logout(auth_client):
+    """Tokens minted before token_version existed (no "tv" claim) must also die on logout."""
+    client, settings = auth_client
+    assert client.post(
+        "/api/auth/register",
+        json={"email": "legacy_tok@legalcorp.com", "password": "LegacyPass123!", "full_name": "Legacy"},
+    ).status_code == 201
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "legacy_tok@legalcorp.com", "password": "LegacyPass123!"},
+    )
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {login.json()['access_token']}"}).json()
+
+    legacy = create_access_token(
+        data={"sub": "legacy_tok@legalcorp.com", "uid": me["id"], "role": "employee", "tenant_id": me["tenant_id"]},
+        secret_key=settings.jwt_secret_key,
+        expires_delta=timedelta(minutes=30),
+    )
+    legacy_headers = {"Authorization": f"Bearer {legacy}"}
+    assert client.get("/api/auth/me", headers=legacy_headers).status_code == 200
+
+    assert client.post("/api/auth/logout", headers=legacy_headers).status_code == 200
+    assert client.get("/api/auth/me", headers=legacy_headers).status_code == 401

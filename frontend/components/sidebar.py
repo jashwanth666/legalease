@@ -69,6 +69,22 @@ details summary > span:first-child {
     color: var(--le-text-primary);
 }
 
+/* Global Browser Autofill & Form Reset */
+div[data-baseweb="input"] input:-webkit-autofill,
+div[data-baseweb="input"] input:-webkit-autofill:hover,
+div[data-baseweb="input"] input:-webkit-autofill:focus,
+div[data-baseweb="input"] input:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+    -webkit-text-fill-color: #111827 !important;
+    caret-color: #111827 !important;
+    transition: background-color 5000s ease-in-out 0s;
+}
+
+[data-testid="stForm"] {
+    border: none !important;
+    padding: 0 !important;
+}
+
 /* Hide Streamlit Chrome for Clean SaaS Look */
 #MainMenu { visibility: hidden; }
 footer { visibility: hidden; }
@@ -1038,6 +1054,10 @@ def render_sidebar_context(client: LegalEaseAPIClient) -> tuple[dict | None, lis
 
         if st.session_state.get("auth_token"):
             if st.button("Sign Out", key="sidebar_logout_btn", width="stretch"):
+                try:
+                    client.logout()
+                except APIError:
+                    client.set_token(None)
                 st.session_state.pop("auth_token", None)
                 st.session_state.pop("user", None)
                 st.session_state.pop("selected_document_id", None)

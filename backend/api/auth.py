@@ -52,7 +52,19 @@ def reset_auth_rate_limits() -> None:
     _get_limiter().reset()
 
 
-def _check_rate_limit(
+def _get_client_ip(request: Request, settings: Settings | None = None) -> str:
+    """Resolve caller IP, honoring X-Forwarded-For only when proxy headers are explicitly trusted."""
+    cfg = settings or get_settings()
+    if getattr(cfg, "trust_proxy_headers", False):
+        xff = request.headers.get("x-forwarded-for")
+        if xff:
+            first_ip = xff.split(",")[0].strip()
+            if first_ip:
+                return first_ip
+    return request.client.host if request.client else "unknown"
+
+
+def check_rate_limit(
     action: str,
     client_ip: str,
     max_attempts: int | None = None,
@@ -117,8 +129,8 @@ def bootstrap_system_admin(
     Guarantees atomic, single-execution provisioning of the first system administrator.
     Rejects repeat initialization attempts permanently.
     """
-    client_ip = request.client.host if request.client else "unknown"
-    _check_rate_limit("bootstrap", client_ip, max_attempts=10, window_seconds=60.0)
+    client_ip = _get_client_ip(request, settings)
+    check_rate_limit("bootstrap", client_ip, max_attempts=10, window_seconds=60.0)
 
     configured_secret = (settings.admin_bootstrap_secret or "").strip()
     if not configured_secret:
@@ -189,6 +201,7 @@ def register_user(
     request: Request,
     payload: UserRegisterRequest,
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ):
     """Register a new employee user account with secure Argon2id password hashing and tenant isolation.
 
@@ -196,8 +209,8 @@ def register_user(
     It NEVER assigns the administrator role, even in an empty database.
     Self-registration into an existing tenant is strictly forbidden to prevent unauthorized infiltration.
     """
-    client_ip = request.client.host if request.client else "unknown"
-    _check_rate_limit("register", client_ip, max_attempts=20, window_seconds=60.0)
+    client_ip = _get_client_ip(request, settings)
+    check_rate_limit("register", client_ip, max_attempts=20, window_seconds=60.0)
 
     existing = db.query(User).filter(User.email == payload.email).first()
     if existing:
@@ -242,8 +255,8 @@ def login_user(
     settings: Settings = Depends(get_settings),
 ):
     """Authenticate email and password, issuing an RFC 7519 HS256 JWT access token."""
-    client_ip = request.client.host if request.client else "unknown"
-    _check_rate_limit("login", client_ip, max_attempts=30, window_seconds=60.0)
+    client_ip = _get_client_ip(request, settings)
+    check_rate_limit("login", client_ip, max_attempts=30, window_seconds=60.0)
 
     user = db.query(User).filter(User.email == payload.email).first()
     if not user or not verify_password(payload.password, user.hashed_password):
@@ -265,6 +278,7 @@ def login_user(
         "uid": user.id,
         "role": user.role,
         "tenant_id": user.tenant_id,
+        "tv": int(getattr(user, "token_version", 1)),
     }
     access_token = create_access_token(
         data=token_claims,
@@ -313,8 +327,11 @@ def login_user(
 def logout_user(
     response: Response,
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
-    """Clear session authentication and CSRF cookies securely with authentication and CSRF check."""
+    """Revoke active session tokens via token_version bump and clear auth/CSRF cookies."""
+    current_user.token_version = int(getattr(current_user, "token_version", 1)) + 1
+    db.commit()
     response.delete_cookie(
         key="access_token",
         httponly=True,
@@ -340,8 +357,9 @@ def change_password(
     payload: ChangePasswordRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ):
-    """Allow an authenticated user to change their password after verifying the current one."""
+    """Allow an authenticated user to change their password and revoke prior tokens."""
     if not verify_password(payload.current_password, current_user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -354,9 +372,24 @@ def change_password(
         )
 
     current_user.hashed_password = hash_password(payload.new_password)
+    current_user.token_version = int(getattr(current_user, "token_version", 1)) + 1
     db.commit()
-    logger.info("Password changed for user=%s", current_user.email)
-    return {"status": "ok", "message": "Password updated successfully."}
+    db.refresh(current_user)
+
+    new_token = create_access_token(
+        data={
+            "sub": current_user.email,
+            "uid": current_user.id,
+            "role": current_user.role,
+            "tenant_id": current_user.tenant_id,
+            "tv": int(current_user.token_version),
+        },
+        secret_key=settings.jwt_secret_key,
+        algorithm=settings.jwt_algorithm,
+        expires_delta=timedelta(minutes=settings.jwt_access_token_expire_minutes),
+    )
+    logger.info("Password changed and prior tokens revoked for user=%s", current_user.email)
+    return {"status": "ok", "message": "Password updated successfully.", "access_token": new_token}
 
 
 @router.post("/users", response_model=UserResponse, status_code=status.HTTP_201_CREATED)

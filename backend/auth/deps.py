@@ -159,6 +159,19 @@ def get_current_user(
             detail="User account is deactivated.",
         )
 
+    # Tokens minted before token_version existed carry no "tv" claim; treat them as version 1
+    # so a logout or password change (which bumps the version) revokes them too.
+    try:
+        token_version = int(payload.get("tv", 1))
+    except (TypeError, ValueError):
+        token_version = -1
+    if token_version != int(getattr(user, "token_version", None) or 1):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been revoked. Please sign in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     return user
 
 

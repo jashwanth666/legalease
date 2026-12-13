@@ -5,6 +5,7 @@ import json
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from backend.api.utils import clause_sort_key
 from backend.api.access import get_accessible_document
 from backend.auth.deps import get_current_user, require_roles
 from backend.config import Settings, get_settings
@@ -17,6 +18,7 @@ from backend.retrieval.retriever import TemplateRetriever
 router = APIRouter(prefix="/api", tags=["Comparison"])
 
 
+
 @router.get("/compare/{document_id}")
 def get_comparisons(
     document_id: str,
@@ -26,7 +28,7 @@ def get_comparisons(
     """Return side-by-side uploaded clauses vs retrieved illustrative reference templates with tenant verification."""
     doc = get_accessible_document(db, document_id, current_user)
 
-    if doc.processing_status != "analyzed":
+    if doc.processing_status not in ("analyzed", "partially_analyzed"):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Document '{document_id}' has not been analyzed yet.",
@@ -36,11 +38,9 @@ def get_comparisons(
         c.clause_id: c
         for c in db.query(Clause).filter(Clause.document_id == document_id).all()
     }
-    comparisons = (
-        db.query(Comparison)
-        .filter(Comparison.document_id == document_id)
-        .order_by(Comparison.clause_id.asc())
-        .all()
+    comparisons = sorted(
+        db.query(Comparison).filter(Comparison.document_id == document_id).all(),
+        key=lambda c: clause_sort_key(c.clause_id),
     )
 
     items = []

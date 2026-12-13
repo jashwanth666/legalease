@@ -148,7 +148,7 @@ def _extract_pdf(file_path: Path) -> tuple[list[dict[str, Any]], bool, str | Non
             if has_images:
                 warning = (
                     "No usable selectable text was detected in this scanned PDF. "
-                    "OCR is required before clause analysis (OCR is planned as a future enhancement)."
+                    "Optical Character Recognition (OCR) will run during the analysis pipeline."
                 )
             else:
                 warning = (

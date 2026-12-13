@@ -5,9 +5,12 @@ import logging
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
+from backend.api.utils import clause_sort_key
 from backend.api.access import get_accessible_document
+from backend.api.auth import check_rate_limit
 from backend.auth.deps import get_current_user
 from backend.config import LEGAL_DISCLAIMER, Settings, get_settings
 from backend.database import (
@@ -19,7 +22,6 @@ from backend.database import (
     User,
     get_db,
 )
-from backend.database.db import SessionLocal
 from backend.graph.nodes import ALL_WORKFLOW_STAGES
 from backend.graph.workflow import run_contract_analysis
 from backend.services.scoring_service import classify_risk_level
@@ -29,23 +31,20 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["Analysis"])
 
 
+
 def _build_analysis_payload(doc: Document, db: Session) -> dict[str, Any]:
-    clauses = (
-        db.query(Clause)
-        .filter(Clause.document_id == doc.document_id)
-        .order_by(Clause.clause_id.asc())
-        .all()
+    clauses = sorted(
+        db.query(Clause).filter(Clause.document_id == doc.document_id).all(),
+        key=lambda c: clause_sort_key(c.clause_id),
     )
     risks = sorted(
         db.query(RiskAssessment).filter(RiskAssessment.document_id == doc.document_id).all(),
         key=lambda r: (r.risk_score if r.risk_score is not None else -1.0),
         reverse=True,
     )
-    comparisons = (
-        db.query(Comparison)
-        .filter(Comparison.document_id == doc.document_id)
-        .order_by(Comparison.clause_id.asc())
-        .all()
+    comparisons = sorted(
+        db.query(Comparison).filter(Comparison.document_id == doc.document_id).all(),
+        key=lambda c: clause_sort_key(c.clause_id),
     )
     report = (
         db.query(AnalysisReport)
@@ -236,6 +235,8 @@ def run_contract_analysis_task(document_id: str, settings: Settings) -> None:
         db_session.commit()
 
         runtime_config = {
+            "groq_api_key": settings.groq_api_key,
+            "groq_model": settings.groq_model,
             "gemini_api_key": settings.gemini_api_key,
             "gemini_model": settings.gemini_model,
             "extracted_dir": str(settings.extracted_dir),
@@ -296,6 +297,7 @@ async def analyze_document(
     settings: Settings = Depends(get_settings),
 ):
     """Run the contract analysis pipeline asynchronously with tenant isolation and concurrency controls."""
+    check_rate_limit("analyze", f"user:{current_user.id}", max_attempts=30, window_seconds=60.0)
     doc = get_accessible_document(db, document_id, current_user)
 
     tenant_id = doc.tenant_id or "default_tenant"
@@ -343,7 +345,7 @@ async def analyze_document(
         )
 
     if wait:
-        run_contract_analysis_task(document_id, settings)
+        await run_in_threadpool(run_contract_analysis_task, document_id, settings)
         db.expire_all()
         refreshed = db.query(Document).filter(Document.document_id == document_id).first()
         if not refreshed:
@@ -437,7 +439,7 @@ def get_analysis(
     """Retrieve stored contract analysis results from SQLite with tenant verification."""
     doc = get_accessible_document(db, document_id, current_user)
 
-    if doc.processing_status != "analyzed":
+    if doc.processing_status not in ("analyzed", "partially_analyzed"):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Document '{document_id}' has not been analyzed yet (status: {doc.processing_status}).",
@@ -455,11 +457,9 @@ def get_clauses(
     """Retrieve extracted and classified clauses for a document with tenant verification."""
     doc = get_accessible_document(db, document_id, current_user)
 
-    clauses = (
-        db.query(Clause)
-        .filter(Clause.document_id == document_id)
-        .order_by(Clause.clause_id.asc())
-        .all()
+    clauses = sorted(
+        db.query(Clause).filter(Clause.document_id == document_id).all(),
+        key=lambda c: clause_sort_key(c.clause_id),
     )
 
     return {

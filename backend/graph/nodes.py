@@ -39,6 +39,17 @@ from backend.services.scoring_service import calculate_overall_risk_overview
 
 
 logger = logging.getLogger(__name__)
+_EMBEDDING_LOCK = threading.Lock()
+_CACHED_EMBEDDING_SVC: EmbeddingService | None = None
+
+
+def _get_cached_embedding_service() -> EmbeddingService:
+    """Return a process-wide cached EmbeddingService to avoid reloading weights per analysis."""
+    global _CACHED_EMBEDDING_SVC
+    with _EMBEDDING_LOCK:
+        if _CACHED_EMBEDDING_SVC is None:
+            _CACHED_EMBEDDING_SVC = EmbeddingService(allow_download=False)
+        return _CACHED_EMBEDDING_SVC
 
 STAGE_PROGRESS: dict[str, int] = {
     "document_validation": 8,
@@ -92,9 +103,25 @@ def record_stage_progress(document_id: str, stage_name: str) -> None:
 def _resolve_runtime_paths(state: dict[str, Any]) -> dict[str, Any]:
     settings = get_settings()
     cfg = state.get("runtime_config") or {}
+    if "api_key" in cfg:
+        api_key = cfg["api_key"]
+        model_name = cfg.get("model_name")
+    elif "groq_api_key" in cfg or ("gemini_api_key" not in cfg and settings.has_groq_key):
+        groq_key = (cfg.get("groq_api_key", settings.groq_api_key) or "").strip()
+        gem_key = (cfg.get("gemini_api_key", settings.gemini_api_key) or "").strip()
+        if groq_key:
+            api_key = groq_key
+            model_name = cfg.get("groq_model", settings.groq_model)
+        else:
+            api_key = gem_key
+            model_name = cfg.get("gemini_model", settings.gemini_model)
+    else:
+        api_key = cfg.get("gemini_api_key", settings.gemini_api_key)
+        model_name = cfg.get("gemini_model", settings.gemini_model)
+
     return {
-        "api_key": cfg.get("gemini_api_key", settings.gemini_api_key),
-        "model_name": cfg.get("gemini_model", settings.gemini_model),
+        "api_key": api_key,
+        "model_name": model_name,
         "extracted_dir": Path(cfg.get("extracted_dir", settings.extracted_dir)),
         "vectorstore_dir": Path(cfg.get("vectorstore_dir", settings.vectorstore_dir)),
         "templates_dir": Path(cfg.get("templates_dir", settings.reference_templates_dir)),
@@ -152,6 +179,13 @@ def extract_document_text_node(state: dict[str, Any]) -> dict[str, Any]:
         return {"processing_errors": [f"Text extraction failed ({type(exc).__name__}): {exc}"]}
 
     ocr_required = bool(extracted.get("ocr_required", False))
+    if ocr_required and str(state.get("file_type", "")).lower() == "docx":
+        return {
+            "pages": extracted.get("pages", []),
+            "extracted_text": extracted.get("full_text", ""),
+            "ocr_required": False,
+            "processing_errors": ["No usable text was detected in this DOCX document."],
+        }
     return {
         "pages": extracted.get("pages", []),
         "extracted_text": extracted.get("full_text", ""),
@@ -287,7 +321,7 @@ async def rag_template_comparison_node(state: dict[str, Any]) -> dict[str, Any]:
             ClauseClassification.model_validate(c) for c in state.get("classified_clauses", [])
         ]
         llm = LLMService(api_key=cfg["api_key"], model_name=cfg["model_name"])
-        embedding_service = EmbeddingService(allow_download=False)
+        embedding_service = _get_cached_embedding_service()
         retriever = TemplateRetriever(
             vectorstore_dir=cfg["vectorstore_dir"],
             templates_dir=cfg["templates_dir"],

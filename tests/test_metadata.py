@@ -42,6 +42,7 @@ def test_client(tmp_path: Path):
     settings = _TestSettings(
         test_root=tmp_path,
         database_url=f"sqlite:///{db_path.as_posix()}",
+        groq_api_key="",
         gemini_api_key="",
     )
     for p in (

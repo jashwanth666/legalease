@@ -6,7 +6,7 @@ LegalEase is a multi-tenant AI contract intelligence platform built with **FastA
 
 ```mermaid
 flowchart TD
-    UI["Streamlit Frontend (frontend/)"] -->|REST + HttpOnly JWT + CSRF| API["FastAPI Backend (backend/main.py)"]
+    UI["Streamlit Frontend (frontend/)"] -->|REST + Bearer JWT| API["FastAPI Backend (backend/main.py)"]
     API --> Guard["Document & Prompt Guardrails (backend/guardrails/)"]
     Guard --> Ingest["PDF/DOCX Loader + Clause Splitter (backend/ingestion/)"]
     Ingest --> Graph["LangGraph Workflow (backend/graph/workflow.py)"]

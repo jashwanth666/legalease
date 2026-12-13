@@ -228,10 +228,11 @@ def download_report(
             if report_row is None:
                 db.add(AnalysisReport(document_id=document_id, report_path=str(report_path)))
                 db.commit()
-        except Exception as exc:
+        except Exception:
+            logger.exception("PDF report regeneration failed for document_id=%s", document_id)
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Report file missing or corrupted. Re-run analysis to regenerate. Error: {exc}",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Unable to generate PDF report at this time. Please retry later.",
             )
 
     if not report_path.exists() or report_path.stat().st_size == 0:

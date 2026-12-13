@@ -115,7 +115,7 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
                     <span style="background:#FFFFFF; border:1px solid #E5E7EB; color:#374151; font-size:0.72rem; font-weight:600; padding:0.22rem 0.6rem; border-radius:999px;">PDF</span>
                     <span style="background:#FFFFFF; border:1px solid #E5E7EB; color:#374151; font-size:0.72rem; font-weight:600; padding:0.22rem 0.6rem; border-radius:999px;">DOCX</span>
                     <span style="background:#FFFFFF; border:1px solid #E5E7EB; color:#374151; font-size:0.72rem; font-weight:600; padding:0.22rem 0.6rem; border-radius:999px;">Max {max_upload_mb} MB</span>
-                    <span style="background:#ECFDF5; border:1px solid #A7F3D0; color:#065F46; font-size:0.72rem; font-weight:600; padding:0.22rem 0.6rem; border-radius:999px;">Encrypted Vault</span>
+                    <span style="background:#ECFDF5; border:1px solid #A7F3D0; color:#065F46; font-size:0.72rem; font-weight:600; padding:0.22rem 0.6rem; border-radius:999px;">Tenant-Scoped Vault</span>
                 </div>
             </div>
         </div>

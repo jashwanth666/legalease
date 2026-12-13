@@ -9,6 +9,9 @@ from backend.database.models import Base
 
 
 _MIGRATION_COLUMNS: dict[str, dict[str, str]] = {
+    "users": {
+        "token_version": "INTEGER NOT NULL DEFAULT 1",
+    },
     "documents": {
         "tenant_id": "VARCHAR(64) NOT NULL DEFAULT 'default_tenant'",
         "owner_id": "INTEGER",

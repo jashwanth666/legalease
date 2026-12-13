@@ -304,11 +304,21 @@ with tab_conn:
     )
 
     current_url = st.session_state.get("api_base_url", DEFAULT_API_BASE_URL)
-    new_url = st.text_input("FastAPI Base Endpoint URL", value=current_url, help="Default is http://127.0.0.1:8000")
+    _conn_is_admin = (_curr_user.get("role") == "admin")
+    new_url = st.text_input(
+        "FastAPI Base Endpoint URL",
+        value=current_url,
+        help="Default is http://127.0.0.1:8000 (Admin role required to override)",
+        disabled=not _conn_is_admin,
+        autocomplete="url",
+    )
 
-    if st.button("Save & Validate Connection", type="primary"):
-        st.session_state["api_base_url"] = new_url.strip().rstrip("/")
-        st.rerun()
+    if _conn_is_admin:
+        if st.button("Save & Validate Connection", type="primary"):
+            st.session_state["api_base_url"] = new_url.strip().rstrip("/")
+            st.rerun()
+    else:
+        st.caption("Backend endpoint configuration is managed by your workspace administrator.")
 
     if health:
         st.markdown(
@@ -546,9 +556,9 @@ with tab_sec:
         if curr_user:
             with st.expander("Account Password Rotation", expanded=False):
                 with st.form("settings_change_pw_form", clear_on_submit=True):
-                    cp_cur = st.text_input("Current Password", type="password", placeholder="Enter current password")
-                    cp_new = st.text_input("New Password (minimum 8 characters)", type="password", placeholder="At least 8 characters")
-                    cp_conf = st.text_input("Confirm New Password", type="password", placeholder="Re-enter new password")
+                    cp_cur = st.text_input("Current Password", type="password", placeholder="Enter current password", autocomplete="current-password")
+                    cp_new = st.text_input("New Password (minimum 8 characters)", type="password", placeholder="At least 8 characters", autocomplete="new-password")
+                    cp_conf = st.text_input("Confirm New Password", type="password", placeholder="Re-enter new password", autocomplete="new-password")
                     if st.form_submit_button("Update Password", type="primary"):
                         if not cp_cur or not cp_new:
                             st.error("All password fields are required.")
@@ -558,41 +568,45 @@ with tab_sec:
                             st.error("New password must be at least 8 characters long.")
                         else:
                             try:
-                                client.change_password(cp_cur, cp_new)
-                                st.success("Password updated successfully.")
+                                cp_res = client.change_password(cp_cur, cp_new)
+                                if cp_res.get("access_token"):
+                                    st.session_state["auth_token"] = cp_res["access_token"]
+                                    client.set_token(cp_res["access_token"])
+                                st.success("Password updated and prior session tokens revoked.")
                             except APIError as exc:
                                 st.error(exc.message)
 
         if curr_user.get("role") == "admin":
             with st.expander("Organization Team & Role Management (Admin Only)", expanded=False):
                 st.markdown("##### Provision New Workspace Team Member")
-                col_u1, col_u2 = st.columns(2)
-                with col_u1:
-                    new_u_email = st.text_input("User Email", key="admin_add_email", placeholder="reviewer@firm.com")
-                    new_u_name = st.text_input("Full Name", key="admin_add_name", placeholder="Alice Legal")
-                with col_u2:
-                    new_u_pw = st.text_input("Initial Password", type="password", key="admin_add_pw", placeholder="••••••••")
-                    new_u_role = st.selectbox(
-                        "Assigned Role",
-                        options=["legal_reviewer", "employee", "admin"],
-                        format_func=lambda r: {"admin": "Admin", "legal_reviewer": "Legal Reviewer", "employee": "Employee"}.get(r, r),
-                        key="admin_add_role",
-                    )
-                if st.button("Provision Account in Tenant", type="primary", key="btn_provision_user"):
-                    if not new_u_email or not new_u_pw:
-                        st.error("Email and password are required.")
-                    else:
-                        try:
-                            client.create_tenant_user(
-                                email=new_u_email.strip(),
-                                password=new_u_pw,
-                                full_name=new_u_name.strip() or None,
-                                role=new_u_role,
-                            )
-                            st.success(f"Successfully provisioned user {new_u_email} with role {new_u_role}!")
-                            st.rerun()
-                        except APIError as exc:
-                            st.error(exc.message)
+                with st.form("admin_provision_user_form", clear_on_submit=True):
+                    col_u1, col_u2 = st.columns(2)
+                    with col_u1:
+                        new_u_email = st.text_input("User Email", key="admin_add_email", placeholder="reviewer@firm.com", autocomplete="off")
+                        new_u_name = st.text_input("Full Name", key="admin_add_name", placeholder="Alice Legal", autocomplete="off")
+                    with col_u2:
+                        new_u_pw = st.text_input("Initial Password", type="password", key="admin_add_pw", placeholder="••••••••", autocomplete="new-password")
+                        new_u_role = st.selectbox(
+                            "Assigned Role",
+                            options=["legal_reviewer", "employee", "admin"],
+                            format_func=lambda r: {"admin": "Admin", "legal_reviewer": "Legal Reviewer", "employee": "Employee"}.get(r, r),
+                            key="admin_add_role",
+                        )
+                    if st.form_submit_button("Provision Account in Tenant", type="primary"):
+                        if not new_u_email or not new_u_pw:
+                            st.error("Email and password are required.")
+                        else:
+                            try:
+                                client.create_tenant_user(
+                                    email=new_u_email.strip(),
+                                    password=new_u_pw,
+                                    full_name=new_u_name.strip() or None,
+                                    role=new_u_role,
+                                )
+                                st.success(f"Successfully provisioned user {new_u_email} with role {new_u_role}!")
+                                st.rerun()
+                            except APIError as exc:
+                                st.error(exc.message)
 
                 st.markdown("<hr style='margin:1rem 0; opacity:0.15;' />", unsafe_allow_html=True)
                 st.markdown("##### Existing Workspace Users")

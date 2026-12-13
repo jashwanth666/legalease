@@ -32,6 +32,7 @@ class User(Base):
     role = Column(String(32), nullable=False, default="employee")  # admin, legal_reviewer, employee
     tenant_id = Column(String(64), nullable=False, default="default_tenant", index=True)
     is_active = Column(Boolean, default=True, nullable=False)
+    token_version = Column(Integer, default=1, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     documents = relationship("Document", back_populates="owner")

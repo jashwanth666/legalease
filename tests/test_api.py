@@ -41,6 +41,7 @@ def api_client(tmp_path: Path):
     test_settings = _APITestSettings(
         test_root=tmp_path,
         database_url=f"sqlite:///{db_path.as_posix()}",
+        groq_api_key="",
         gemini_api_key="",
     )
     test_settings.ensure_directories()

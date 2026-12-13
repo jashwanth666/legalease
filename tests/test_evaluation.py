@@ -43,6 +43,7 @@ def eval_client(tmp_path: Path):
     test_settings = _EvalTestSettings(
         test_root=tmp_path,
         database_url=f"sqlite:///{db_path.as_posix()}",
+        groq_api_key="",
         gemini_api_key="",  # Enforce deterministic fallback for consistent evaluation
     )
     test_settings.ensure_directories()

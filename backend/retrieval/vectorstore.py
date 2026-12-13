@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import threading
 from typing import Any
 
 import sys
@@ -31,6 +32,8 @@ from backend.retrieval.embeddings import EmbeddingService
 
 
 TEMPLATE_VERSION = "v1"
+_INDEX_LOCK = threading.RLock()
+_LOADED_META_CACHE: dict[tuple[str, str], tuple[str, dict[str, Any], list[dict[str, Any]], np.ndarray | None, Any]] = {}
 
 
 class ReferenceVectorStore:
@@ -53,6 +56,20 @@ class ReferenceVectorStore:
         self.records: list[dict[str, Any]] = []
         self.metadata: dict[str, Any] = {}
 
+    def _compute_templates_stat_sig(self) -> tuple[tuple[str, int, int], ...]:
+        """Lightweight (path, mtime_ns, size) signature to detect template edits without reading file bytes."""
+        if not self.templates_dir.exists():
+            return ()
+        files = sorted(
+            p for p in self.templates_dir.rglob("*")
+            if p.is_file() and p.suffix.lower() in {".txt", ".md"}
+        )
+        sig: list[tuple[str, int, int]] = []
+        for path in files:
+            st = path.stat()
+            sig.append((path.relative_to(self.templates_dir).as_posix(), st.st_mtime_ns, st.st_size))
+        return tuple(sig)
+
     def _compute_templates_hash(self) -> str:
         """Compute deterministic SHA-256 over all template files in templates_dir."""
         digest = hashlib.sha256()
@@ -72,108 +89,155 @@ class ReferenceVectorStore:
 
     def build_index(self) -> int:
         """Load reference templates, embed clauses, and build + persist FAISS index."""
-        clauses: list[ReferenceClause] = load_reference_clauses(self.templates_dir)
-        self.vectorstore_dir.mkdir(parents=True, exist_ok=True)
-        template_hash = self._compute_templates_hash()
+        with _INDEX_LOCK:
+            cache_key = (str(self.vectorstore_dir), str(self.templates_dir))
+            _LOADED_META_CACHE.pop(cache_key, None)
+            clauses: list[ReferenceClause] = load_reference_clauses(self.templates_dir)
+            self.vectorstore_dir.mkdir(parents=True, exist_ok=True)
+            template_hash = self._compute_templates_hash()
 
-        if not clauses:
-            self.index = None
-            self.records = []
-            self.metadata = {}
-            return 0
-
-        texts = [
-            f"{c.contract_type} | {c.category} | {c.title}\n{c.text}"
-            for c in clauses
-        ]
-        vectors = np.array(self.embedding_service.embed_documents(texts), dtype=np.float32)
-        norms = np.linalg.norm(vectors, axis=1, keepdims=True)
-        norms[norms == 0] = 1.0
-        vectors = vectors / norms
-        self.vectors = vectors
-
-        dim = int(vectors.shape[1])
-        if _FAISS_AVAILABLE and faiss is not None:
-            try:
-                index = faiss.IndexFlatIP(dim)
-                index.add(vectors)
-                self.index = index
-                faiss.write_index(self.index, str(self.index_path))
-            except Exception:
+            if not clauses:
                 self.index = None
-        else:
-            self.index = None
+                self.records = []
+                self.metadata = {}
+                return 0
 
-        np.save(str(self.vectors_path), self.vectors)
-        self.records = [asdict(c) for c in clauses]
-        self.metadata = {
-            "embedding_backend": self.embedding_service.backend_name,
-            "embedding_model": self.embedding_service.model_name,
-            "embedding_dimension": dim,
-            "is_semantic_embeddings": self.embedding_service.is_semantic,
-            "embedding_label": self.embedding_service.embedding_label,
-            "template_version": TEMPLATE_VERSION,
-            "template_hash": template_hash,
-            "count": len(self.records),
-        }
+            texts = [
+                f"{c.contract_type} | {c.category} | {c.title}\n{c.text}"
+                for c in clauses
+            ]
+            vectors = np.array(self.embedding_service.embed_documents(texts), dtype=np.float32)
+            norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+            norms[norms == 0] = 1.0
+            vectors = vectors / norms
+            self.vectors = vectors
 
-        self.meta_path.write_text(
-            json.dumps(
-                {
-                    **self.metadata,
-                    "records": self.records,
-                },
-                indent=2,
-                ensure_ascii=False,
-            ),
-            encoding="utf-8",
-        )
-        return len(self.records)
+            dim = int(vectors.shape[1])
+            if _FAISS_AVAILABLE and faiss is not None:
+                try:
+                    index = faiss.IndexFlatIP(dim)
+                    index.add(vectors)
+                    self.index = index
+                    faiss.write_index(self.index, str(self.index_path))
+                except Exception:
+                    self.index = None
+            else:
+                self.index = None
+
+            np.save(str(self.vectors_path), self.vectors)
+            self.records = [asdict(c) for c in clauses]
+            self.metadata = {
+                "embedding_backend": self.embedding_service.backend_name,
+                "embedding_model": self.embedding_service.model_name,
+                "embedding_dimension": dim,
+                "is_semantic_embeddings": self.embedding_service.is_semantic,
+                "embedding_label": self.embedding_service.embedding_label,
+                "template_version": TEMPLATE_VERSION,
+                "template_hash": template_hash,
+                "count": len(self.records),
+            }
+
+            self.meta_path.write_text(
+                json.dumps(
+                    {
+                        **self.metadata,
+                        "records": self.records,
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            _LOADED_META_CACHE[cache_key] = (
+                (template_hash, self._compute_templates_stat_sig()),
+                dict(self.metadata),
+                list(self.records),
+                self.vectors,
+                self.index,
+            )
+            return len(self.records)
 
     def ensure_loaded(self) -> None:
         """Load existing FAISS index or numpy vectors if valid and fresh, else rebuild from templates."""
-        current_hash = self._compute_templates_hash()
-        current_backend = self.embedding_service.backend_name
-        current_model = self.embedding_service.model_name
-        current_dim = self.embedding_service.embedding_dimension
+        with _INDEX_LOCK:
+            current_backend = self.embedding_service.backend_name
+            current_model = self.embedding_service.model_name
+            current_dim = self.embedding_service.embedding_dimension
+            stat_sig = self._compute_templates_stat_sig()
 
-        if (
-            (self.index is not None or self.vectors is not None)
-            and self.records
-            and self.metadata.get("template_hash") == current_hash
-            and self.metadata.get("embedding_backend") == current_backend
-            and self.metadata.get("embedding_model") == current_model
-            and self.metadata.get("embedding_dimension") == current_dim
-        ):
-            return
+            cache_key = (str(self.vectorstore_dir), str(self.templates_dir))
+            if (
+                (self.index is not None or self.vectors is not None)
+                and self.records
+                and self.metadata.get("_stat_sig") == stat_sig
+                and self.metadata.get("embedding_backend") == current_backend
+                and self.metadata.get("embedding_model") == current_model
+                and self.metadata.get("embedding_dimension") == current_dim
+            ):
+                return
 
-        if self.meta_path.exists() and (self.index_path.exists() or self.vectors_path.exists()):
-            try:
-                meta = json.loads(self.meta_path.read_text(encoding="utf-8"))
-                matches_meta = (
-                    meta.get("embedding_backend") == current_backend
-                    and meta.get("embedding_model") == current_model
-                    and meta.get("embedding_dimension") == current_dim
-                    and meta.get("template_version") == TEMPLATE_VERSION
-                    and meta.get("template_hash") == current_hash
-                )
-                if matches_meta:
-                    if self.vectors_path.exists():
-                        self.vectors = np.load(str(self.vectors_path))
-                    self.records = meta.get("records", [])
-                    self.metadata = {k: v for k, v in meta.items() if k != "records"}
-                    if _FAISS_AVAILABLE and faiss is not None and self.index_path.exists():
-                        try:
-                            loaded_index = faiss.read_index(str(self.index_path))
-                            if int(loaded_index.d) == current_dim and loaded_index.ntotal == len(self.records):
-                                self.index = loaded_index
-                        except Exception:
-                            self.index = None
+            cached = _LOADED_META_CACHE.get(cache_key)
+            if cached is not None:
+                c_key_meta, c_meta, c_records, c_vecs, c_idx = cached
+                _, c_stat_sig = c_key_meta if isinstance(c_key_meta, tuple) else ("", None)
+                if (
+                    c_stat_sig == stat_sig
+                    and c_meta.get("embedding_backend") == current_backend
+                    and c_meta.get("embedding_model") == current_model
+                    and c_meta.get("embedding_dimension") == current_dim
+                    and self.meta_path.exists()
+                ):
+                    self.metadata = dict(c_meta)
+                    self.records = list(c_records)
+                    self.vectors = c_vecs
+                    self.index = c_idx
                     return
-            except Exception:
-                pass
 
-        self.build_index()
+            current_hash = self._compute_templates_hash()
+
+            if self.meta_path.exists() and (self.index_path.exists() or self.vectors_path.exists()):
+                try:
+                    meta = json.loads(self.meta_path.read_text(encoding="utf-8"))
+                    matches_meta = (
+                        meta.get("embedding_backend") == current_backend
+                        and meta.get("embedding_model") == current_model
+                        and meta.get("embedding_dimension") == current_dim
+                        and meta.get("template_version") == TEMPLATE_VERSION
+                        and meta.get("template_hash") == current_hash
+                    )
+                    if matches_meta:
+                        if self.vectors_path.exists():
+                            self.vectors = np.load(str(self.vectors_path))
+                        self.records = meta.get("records", [])
+                        self.metadata = {k: v for k, v in meta.items() if k != "records"}
+                        self.metadata["_stat_sig"] = stat_sig
+                        if _FAISS_AVAILABLE and faiss is not None and self.index_path.exists():
+                            try:
+                                loaded_index = faiss.read_index(str(self.index_path))
+                                if int(loaded_index.d) == current_dim and loaded_index.ntotal == len(self.records):
+                                    self.index = loaded_index
+                            except Exception:
+                                self.index = None
+                        _LOADED_META_CACHE[cache_key] = (
+                            (current_hash, stat_sig),
+                            dict(self.metadata),
+                            list(self.records),
+                            self.vectors,
+                            self.index,
+                        )
+                        return
+                except Exception:
+                    pass
+
+            self.build_index()
+            self.metadata["_stat_sig"] = stat_sig
+            _LOADED_META_CACHE[cache_key] = (
+                (self.metadata.get("template_hash", ""), stat_sig),
+                dict(self.metadata),
+                list(self.records),
+                self.vectors,
+                self.index,
+            )
 
     def search(
         self,
