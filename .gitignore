@@ -43,4 +43,6 @@ scratch/
 *.swp
 repomix-output.xml
 .playwright-mcp/
+debug.log
+*.log
 

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from backend.api.access import document_scope, get_accessible_document
 from backend.auth.deps import get_current_user
 from backend.config import Settings, get_settings
 from backend.database import (
@@ -34,12 +35,9 @@ def list_reports(
 ):
     """List generated analysis reports ordered newest first, scoped strictly to user's tenant."""
     reports = (
-        db.query(AnalysisReport, Document)
+        document_scope(db.query(AnalysisReport, Document), current_user)
         .join(Document, AnalysisReport.document_id == Document.document_id)
-        .filter(
-            Document.processing_status == "analyzed",
-            Document.tenant_id == current_user.tenant_id,
-        )
+        .filter(Document.processing_status == "analyzed")
         .order_by(AnalysisReport.created_at.desc())
         .all()
     )
@@ -75,15 +73,7 @@ def download_report(
     settings: Settings = Depends(get_settings),
 ):
     """Download the generated PDF analysis report for a document with tenant authorization."""
-    doc = db.query(Document).filter(
-        Document.document_id == document_id,
-        Document.tenant_id == current_user.tenant_id,
-    ).first()
-    if not doc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Document '{document_id}' not found.",
-        )
+    doc = get_accessible_document(db, document_id, current_user)
 
     if doc.processing_status != "analyzed":
         raise HTTPException(

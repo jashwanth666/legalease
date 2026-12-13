@@ -37,6 +37,10 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -r backend/requirements.txt
 
+      - name: Compile Check (Backend & Frontend)
+        run: |
+          python -m compileall -q backend frontend
+
       - name: Run Pytest with Real Redis Service
         env:
           REDIS_URL: redis://localhost:6379/0

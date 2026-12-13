@@ -1,6 +1,7 @@
 """Shared enterprise SaaS styling, navigation layout, sidebar branding, and active document selector."""
 
 from typing import Any
+import html
 import streamlit as st
 
 from frontend.utils.api_client import APIError, LegalEaseAPIClient
@@ -958,7 +959,7 @@ def render_sidebar_context(client: LegalEaseAPIClient) -> tuple[dict | None, lis
                         <span>Backend Offline</span>
                         <span style="color:#EF4444;">DISCONNECTED</span>
                     </div>
-                    <div style="font-size:0.78rem; color:#FCA5A5;">{exc.message}</div>
+                    <div style="font-size:0.78rem; color:#FCA5A5;">{html.escape(str(exc.message))}</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -1016,19 +1017,19 @@ def render_sidebar_context(client: LegalEaseAPIClient) -> tuple[dict | None, lis
 
         # 4. Enterprise User Profile Section at Bottom
         user = st.session_state.get("user") or {}
-        user_name = user.get("full_name", "Enterprise User")
-        user_role = user.get("role", "Legal Counsel").replace("_", " ").title()
-        user_tenant = user.get("tenant_id", "Default Org")
+        user_name = user.get("full_name") or "Enterprise User"
+        user_role = (user.get("role") or "Legal Counsel").replace("_", " ").title()
+        user_tenant = user.get("tenant_id") or "Default Org"
         parts = [p for p in user_name.split() if p]
         initials = "".join(p[0].upper() for p in parts[:2]) if parts else "EU"
 
         st.markdown(
             f"""
             <div class="le-sidebar-user">
-                <div class="le-user-avatar">{initials}</div>
+                <div class="le-user-avatar">{html.escape(initials)}</div>
                 <div class="le-user-info">
-                    <div class="le-user-name">{user_name}</div>
-                    <div class="le-user-role">{user_role} • {user_tenant}</div>
+                    <div class="le-user-name">{html.escape(user_name)}</div>
+                    <div class="le-user-role">{html.escape(user_role)} • {html.escape(user_tenant)}</div>
                 </div>
             </div>
             """,

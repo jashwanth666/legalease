@@ -5,6 +5,7 @@ import json
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from backend.api.access import get_accessible_document
 from backend.auth.deps import get_current_user, require_roles
 from backend.config import Settings, get_settings
 from backend.database import Clause, Comparison, Document, User, get_db
@@ -23,15 +24,7 @@ def get_comparisons(
     db: Session = Depends(get_db),
 ):
     """Return side-by-side uploaded clauses vs retrieved illustrative reference templates with tenant verification."""
-    doc = db.query(Document).filter(
-        Document.document_id == document_id,
-        Document.tenant_id == current_user.tenant_id,
-    ).first()
-    if not doc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Document '{document_id}' not found.",
-        )
+    doc = get_accessible_document(db, document_id, current_user)
 
     if doc.processing_status != "analyzed":
         raise HTTPException(

@@ -531,10 +531,10 @@ with tab_sec:
                     Active Session & Tenant Authorization
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:0.5rem; font-size:0.82rem; color:#172033; margin-top:0.5rem;">
-                    <div>User: <strong>{html.escape(curr_user.get('full_name', 'N/A'))}</strong></div>
-                    <div>Email: <strong>{html.escape(curr_user.get('email', 'N/A'))}</strong></div>
-                    <div>Role: <code>{html.escape(curr_user.get('role', 'N/A'))}</code></div>
-                    <div>Tenant / Org ID: <code>{html.escape(curr_user.get('tenant_id', 'default_tenant'))}</code></div>
+                    <div>User: <strong>{html.escape(curr_user.get('full_name') or 'N/A')}</strong></div>
+                    <div>Email: <strong>{html.escape(curr_user.get('email') or 'N/A')}</strong></div>
+                    <div>Role: <code>{html.escape(curr_user.get('role') or 'N/A')}</code></div>
+                    <div>Tenant / Org ID: <code>{html.escape(curr_user.get('tenant_id') or 'default_tenant')}</code></div>
                     <div>Session Token: <span style="color:#16A36A; font-weight:600;">RFC 7519 HS256 Verified</span></div>
                     <div>Isolation: <span style="color:#16A36A; font-weight:600;">Strict Tenant Boundary</span></div>
                 </div>

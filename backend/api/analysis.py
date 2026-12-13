@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
+from backend.api.access import get_accessible_document
 from backend.auth.deps import get_current_user
 from backend.config import LEGAL_DISCLAIMER, Settings, get_settings
 from backend.database import (
@@ -295,22 +296,7 @@ async def analyze_document(
     settings: Settings = Depends(get_settings),
 ):
     """Run the contract analysis pipeline asynchronously with tenant isolation and concurrency controls."""
-    doc = db.query(Document).filter(
-        Document.document_id == document_id,
-        Document.tenant_id == current_user.tenant_id,
-    ).first()
-    if not doc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Document '{document_id}' not found.",
-        )
-
-    # Role check: employee can only analyze documents they own
-    if current_user.role == "employee" and doc.owner_id is not None and doc.owner_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Employees may only analyze their own documents.",
-        )
+    doc = get_accessible_document(db, document_id, current_user)
 
     tenant_id = doc.tenant_id or "default_tenant"
     tenant_upload = settings.upload_dir / tenant_id / doc.stored_filename
@@ -388,15 +374,7 @@ def get_analysis_status(
     db: Session = Depends(get_db),
 ):
     """Return real-time contract processing status, pipeline progress, completed stages, and error details."""
-    doc = db.query(Document).filter(
-        Document.document_id == document_id,
-        Document.tenant_id == current_user.tenant_id,
-    ).first()
-    if not doc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Document '{document_id}' not found.",
-        )
+    doc = get_accessible_document(db, document_id, current_user)
 
     stage_display_names = {
         "uploaded": "Ready for analysis",
@@ -457,15 +435,7 @@ def get_analysis(
     db: Session = Depends(get_db),
 ):
     """Retrieve stored contract analysis results from SQLite with tenant verification."""
-    doc = db.query(Document).filter(
-        Document.document_id == document_id,
-        Document.tenant_id == current_user.tenant_id,
-    ).first()
-    if not doc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Document '{document_id}' not found.",
-        )
+    doc = get_accessible_document(db, document_id, current_user)
 
     if doc.processing_status != "analyzed":
         raise HTTPException(
@@ -483,15 +453,7 @@ def get_clauses(
     db: Session = Depends(get_db),
 ):
     """Retrieve extracted and classified clauses for a document with tenant verification."""
-    doc = db.query(Document).filter(
-        Document.document_id == document_id,
-        Document.tenant_id == current_user.tenant_id,
-    ).first()
-    if not doc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Document '{document_id}' not found.",
-        )
+    doc = get_accessible_document(db, document_id, current_user)
 
     clauses = (
         db.query(Clause)
@@ -534,15 +496,7 @@ def get_contract_metadata(
     db: Session = Depends(get_db),
 ):
     """Retrieve structured 16-field contract metadata with grounded evidence."""
-    doc = db.query(Document).filter(
-        Document.document_id == document_id,
-        Document.tenant_id == current_user.tenant_id,
-    ).first()
-    if not doc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Document '{document_id}' not found.",
-        )
+    doc = get_accessible_document(db, document_id, current_user)
 
     if doc.processing_status not in ("analyzed", "partially_analyzed"):
         raise HTTPException(

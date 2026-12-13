@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from backend.agents.extraction_agent import ExtractionAgent
+from backend.api.access import document_scope, get_accessible_document
 from backend.auth.deps import get_current_user
 from backend.config import Settings, get_settings
 from backend.database import Document, User, get_db
@@ -184,12 +185,7 @@ def list_documents(
     db: Session = Depends(get_db),
 ):
     """List uploaded documents scoped strictly to the authenticated user's tenant."""
-    query = db.query(Document).filter(Document.tenant_id == current_user.tenant_id)
-    if current_user.role == "employee":
-        # Employees view documents they own (or legacy unassigned documents within tenant)
-        query = query.filter((Document.owner_id == current_user.id) | (Document.owner_id.is_(None)))
-    
-    docs = query.order_by(Document.upload_date.desc()).all()
+    docs = document_scope(db.query(Document), current_user).order_by(Document.upload_date.desc()).all()
     return [DocumentSummary.model_validate(doc) for doc in docs]
 
 
@@ -201,19 +197,7 @@ def get_document(
     settings: Settings = Depends(get_settings),
 ):
     """Return metadata and extracted page text for a specific document with tenant isolation."""
-    query = db.query(Document).filter(
-        Document.document_id == document_id,
-        Document.tenant_id == current_user.tenant_id,
-    )
-    if current_user.role == "employee":
-        query = query.filter((Document.owner_id == current_user.id) | (Document.owner_id.is_(None)))
-
-    doc = query.first()
-    if not doc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Document '{document_id}' not found.",
-        )
+    doc = get_accessible_document(db, document_id, current_user)
 
     extracted = load_extracted_document(document_id, settings.extracted_dir)
     return DocumentDetailResponse(

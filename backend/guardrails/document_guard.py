@@ -229,9 +229,16 @@ def safe_delete_file(
     return False
 
 
+_FENCE_TAG_RE = re.compile(r"<\s*/?\s*untrusted_contract_text\b[^>]*>?", re.IGNORECASE)
+
+
 def wrap_untrusted_contract_text(text: str) -> str:
-    """Fence untrusted contract text so downstream prompts treat it strictly as data."""
-    cleaned = text.replace("</untrusted_contract_text>", "[/untrusted_contract_text]")
+    """Fence untrusted contract text so downstream prompts treat it strictly as data.
+
+    Any opening/closing fence tag inside the contract (any case, extra whitespace or
+    attributes) is neutralised so the contract cannot break out of the fence.
+    """
+    cleaned = _FENCE_TAG_RE.sub("[untrusted_contract_text_tag_removed]", text)
     return (
         "<untrusted_contract_text>\n"
         f"{cleaned}\n"

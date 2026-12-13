@@ -247,3 +247,30 @@ def test_role_based_permissions(isolation_env):
     )
     assert del_admin.status_code == 200
     assert del_admin.json()["deleted"] is True
+
+
+def test_employee_cannot_read_colleagues_documents_in_same_tenant(isolation_env):
+    """Employees in one tenant must not read each other's results; admins in that tenant can."""
+    client, tokens, _ = isolation_env
+    sample_pdf = Path(__file__).resolve().parent.parent / "data" / "sample_contracts" / "sample_nda.pdf"
+
+    with sample_pdf.open("rb") as f:
+        up = client.post(
+            "/api/upload",
+            files={"file": ("emp_a_contract.pdf", f, "application/pdf")},
+            headers={"Authorization": f"Bearer {tokens['emp_a']}"},
+        )
+    assert up.status_code == 201
+    doc_id = up.json()["document_id"]
+
+    other = {"Authorization": f"Bearer {tokens['emp_a2']}"}
+    for subpath in ("documents", "status", "analysis", "clauses", "metadata", "compare", "report"):
+        resp = client.get(f"/api/{subpath}/{doc_id}", headers=other)
+        assert resp.status_code == 404, f"/api/{subpath}/{doc_id} returned {resp.status_code}, expected 404"
+    assert client.post(f"/api/analyze/{doc_id}", headers=other).status_code == 404
+    assert not any(d["document_id"] == doc_id for d in client.get("/api/documents", headers=other).json())
+    assert not any(r["document_id"] == doc_id for r in client.get("/api/reports", headers=other).json())
+
+    # Owner and tenant admin still have access
+    assert client.get(f"/api/documents/{doc_id}", headers={"Authorization": f"Bearer {tokens['emp_a']}"}).status_code == 200
+    assert client.get(f"/api/documents/{doc_id}", headers={"Authorization": f"Bearer {tokens['admin_a']}"}).status_code == 200
