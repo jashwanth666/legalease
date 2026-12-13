@@ -11,10 +11,10 @@ from frontend.components.risk_cards import (
 from frontend.components.sidebar import (
     get_api_client,
     render_disclaimer_footer,
-    render_page_header,
     render_sidebar_context,
 )
 from frontend.components.ui_kit import (
+    LUCIDE_SVG,
     render_empty_state,
     render_stitch_donut_card,
     render_stitch_kpi_card,
@@ -24,13 +24,6 @@ from frontend.utils.api_client import APIError
 
 client = get_api_client()
 health, docs, selected_id = render_sidebar_context(client)
-
-render_page_header(
-    title="Risk Assessment",
-    subtitle="AI legal risk detection, unfavorable clause scoring, and verified evidentiary proof.",
-    category="Risk Engine",
-    active_doc_name=selected_id,
-)
 
 if health is None:
     st.error("Backend offline. Please start or connect to the LegalEase API server.")
@@ -59,6 +52,46 @@ analysis_mode = str(analysis.get("analysis_mode") or "deterministic_fallback")
 fallback_used = bool(analysis.get("fallback_used"))
 gemini_status = str(analysis.get("gemini_status") or "unknown")
 findings = analysis.get("risk_findings", [])
+
+# ── Stitch Document Risk Header ────────────────────────────────────────────────
+_doc_name = str(analysis.get("filename") or selected_id)
+_doc_type = str(analysis.get("detected_contract_type") or "Agreement")
+_page_cnt = analysis.get("page_count") or 0
+_page_label = f"{_page_cnt} pages" if str(analysis.get("file_type", "")).lower() == "pdf" else "DOCX"
+
+rh_left, rh_cmp, rh_exp = st.columns([3.4, 1.15, 1.1])
+with rh_left:
+    st.markdown(
+        clean_html(
+            f"""
+            <div style="display:flex; align-items:center; gap:0.75rem; padding-bottom:0.25rem;">
+                <div style="width:40px; height:40px; border-radius:10px; background:#EEF2FF; color:#4F46E5; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                    {LUCIDE_SVG['file_text']}
+                </div>
+                <div style="min-width:0;">
+                    <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                        <h1 style="margin:0; font-size:1.4rem; font-weight:800; color:#111827; letter-spacing:-0.02em; line-height:1.15;">{html.escape(_doc_name)}</h1>
+                        <span style="font-size:0.72rem; font-weight:600; color:#6B7280; background:#F3F4F6; padding:2px 8px; border-radius:999px;"><code>{html.escape(selected_id)}</code></span>
+                    </div>
+                    <div style="font-size:0.78rem; color:#6B7280; margin-top:0.2rem;">
+                        Risk Assessment &bull; {_page_label} &bull; {len(findings)} findings &bull; {html.escape(_doc_type)}
+                    </div>
+                </div>
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
+with rh_cmp:
+    st.markdown("<div style='height:0.2rem;'></div>", unsafe_allow_html=True)
+    if st.button("Compare Clauses", width="stretch", key="risk_hdr_cmp"):
+        st.switch_page("pages/4_Clause_Comparison.py")
+with rh_exp:
+    st.markdown("<div style='height:0.2rem;'></div>", unsafe_allow_html=True)
+    if st.button("Export PDF", type="primary", width="stretch", key="risk_hdr_pdf"):
+        st.switch_page("pages/5_Reports.py")
+
+st.markdown("<div style='border-bottom:1px solid #E5E7EB; margin:0.55rem 0 1rem 0;'></div>", unsafe_allow_html=True)
 
 v_sum = analysis.get("verification_summary") or {}
 ver_rate = float(v_sum.get("verification_rate_percent") or 0.0)
@@ -253,36 +286,52 @@ with c_tiers:
 
 st.markdown("<div style='height:16px;'></div>", unsafe_allow_html=True)
 
-# ── 3. Filter Bar & Itemized Risk Findings ─────────────────────────────────────
+# ── 3. Stitch Severity Filter Pills + Category & Search Bar ────────────────────
 if not findings:
     st.info("No risk findings identified for this document.")
 else:
-    available_levels = sorted({str(f.get("risk_level", "no_notable_risk")).lower() for f in findings})
-    filter_opts = ["all"] + available_levels
+    active_tier = st.session_state.get("risk_active_pill", "all")
+    pill_defs = [
+        ("all", f"All ({len(findings)})"),
+        ("critical", f"Critical ({crit_n})"),
+        ("high", f"High ({high_n})"),
+        ("medium", f"Medium ({med_n})"),
+        ("low", f"Low ({low_n})"),
+        ("uncertain", f"Uncertain ({unc_n})"),
+    ]
+    p_cols = st.columns([1.0, 1.0, 0.9, 1.05, 0.9, 1.1, 1.8])
+    for idx_p, (p_key, p_lbl) in enumerate(pill_defs):
+        with p_cols[idx_p]:
+            btn_type = "primary" if active_tier == p_key else "secondary"
+            if st.button(p_lbl, key=f"risk_pill_{p_key}", type=btn_type, width="stretch"):
+                st.session_state["risk_active_pill"] = p_key
+                st.rerun()
 
-    f_col1, f_col2 = st.columns([1.4, 2.0])
-    with f_col1:
-        chosen_tier = st.selectbox(
-            "Filter Findings by Severity Level",
-            filter_opts,
-            format_func=lambda x: "All Severity Levels" if x == "all" else x.replace("_", " ").upper(),
-            key="risk_tier_filter",
+    categories = ["All Categories"] + sorted({str(f.get("category") or "Other") for f in findings})
+    with p_cols[6]:
+        chosen_cat = st.selectbox(
+            "Category",
+            options=categories,
+            label_visibility="collapsed",
+            key="risk_cat_filter",
         )
-    with f_col2:
-        risk_search = st.text_input(
-            "Search findings",
-            placeholder="Search clause title, wording, or suggested action...",
-            key="risk_kw_search",
-        )
+
+    risk_search = st.text_input(
+        "Search findings",
+        placeholder="Search clause title, verbatim wording, or suggested action...",
+        label_visibility="collapsed",
+        key="risk_kw_search",
+    )
 
     filtered_findings = [
         f
         for f in findings
-        if (chosen_tier == "all" or str(f.get("risk_level", "")).lower() == chosen_tier)
+        if (active_tier == "all" or str(f.get("risk_level", "")).lower() == active_tier)
+        and (chosen_cat == "All Categories" or str(f.get("category") or "Other") == chosen_cat)
         and (
             not risk_search.strip()
             or risk_search.strip().lower() in (
-                f"{f.get('risk_title', '')} {f.get('original_clause', '')} {f.get('explanation', '')}"
+                f"{f.get('risk_title', '')} {f.get('original_clause', '')} {f.get('explanation', '')} {f.get('suggested_action', '')}"
             ).lower()
         )
     ]

@@ -151,6 +151,13 @@ class LegalEaseAPIClient:
     def get_me(self) -> dict[str, Any]:
         return self._request("GET", "/api/auth/me").json()
 
+    def change_password(self, current_password: str, new_password: str) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            "/api/auth/change-password",
+            json={"current_password": current_password, "new_password": new_password},
+        ).json()
+
     def health(self, verify_llm: bool = False) -> dict[str, Any]:
         params = {"verify_llm": "true"} if verify_llm else None
         timeout = 15.0 if verify_llm else 5.0

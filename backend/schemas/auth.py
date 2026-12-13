@@ -151,3 +151,17 @@ class AdminUpdateUserRequest(BaseModel):
 
     is_active: bool | None = Field(default=None, description="Set account active or deactivated.")
     role: UserRole | None = Field(default=None, description="Update role (admin, legal_reviewer, employee).")
+
+
+class ChangePasswordRequest(BaseModel):
+    """Authenticated user payload to rotate their account password."""
+
+    current_password: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=8, description="New password (minimum 8 characters).")
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password_strength(cls, v: str) -> str:
+        if len(v) < 8:
+            raise ValueError("New password must be at least 8 characters long.")
+        return v

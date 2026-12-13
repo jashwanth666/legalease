@@ -567,3 +567,53 @@ def test_health_reports_active_rate_limiter_backend(auth_client):
     data = resp.json()
     assert "rate_limiter_backend" in data
     assert data["rate_limiter_backend"] in ("inmemory", "redis")
+
+
+def test_authenticated_user_can_change_password(auth_client):
+    """Authenticated users can rotate their password after verifying the current one."""
+    client, _ = auth_client
+    reg = client.post(
+        "/api/auth/register",
+        json={"email": "pw_rotator@legalcorp.com", "password": "OldPassword123!", "full_name": "PW User"},
+    )
+    assert reg.status_code == 201
+    login_old = client.post(
+        "/api/auth/login",
+        json={"email": "pw_rotator@legalcorp.com", "password": "OldPassword123!"},
+    )
+    assert login_old.status_code == 200
+    headers = {"Authorization": f"Bearer {login_old.json()['access_token']}"}
+
+    # Wrong current password rejected
+    bad = client.post(
+        "/api/auth/change-password",
+        json={"current_password": "WrongPassword!", "new_password": "NewPassword123!"},
+        headers=headers,
+    )
+    assert bad.status_code == 400
+
+    # Same password rejected
+    same = client.post(
+        "/api/auth/change-password",
+        json={"current_password": "OldPassword123!", "new_password": "OldPassword123!"},
+        headers=headers,
+    )
+    assert same.status_code == 400
+
+    # Valid rotation succeeds
+    ok = client.post(
+        "/api/auth/change-password",
+        json={"current_password": "OldPassword123!", "new_password": "NewPassword123!"},
+        headers=headers,
+    )
+    assert ok.status_code == 200
+
+    # Old password fails, new password succeeds
+    assert client.post(
+        "/api/auth/login",
+        json={"email": "pw_rotator@legalcorp.com", "password": "OldPassword123!"},
+    ).status_code == 401
+    assert client.post(
+        "/api/auth/login",
+        json={"email": "pw_rotator@legalcorp.com", "password": "NewPassword123!"},
+    ).status_code == 200

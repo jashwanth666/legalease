@@ -48,6 +48,10 @@ class DocumentSummary(BaseModel):
     fallback_reason: str | None = None
     last_error: str | None = None
     embedding_backend: str | None = None
+    critical_count: int = 0
+    high_count: int = 0
+    medium_count: int = 0
+    low_count: int = 0
 
 
 class UploadDocumentResponse(BaseModel):

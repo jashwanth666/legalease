@@ -543,6 +543,26 @@ with tab_sec:
             unsafe_allow_html=True,
         )
 
+        if curr_user:
+            with st.expander("Account Password Rotation", expanded=False):
+                with st.form("settings_change_pw_form", clear_on_submit=True):
+                    cp_cur = st.text_input("Current Password", type="password", placeholder="Enter current password")
+                    cp_new = st.text_input("New Password (minimum 8 characters)", type="password", placeholder="At least 8 characters")
+                    cp_conf = st.text_input("Confirm New Password", type="password", placeholder="Re-enter new password")
+                    if st.form_submit_button("Update Password", type="primary"):
+                        if not cp_cur or not cp_new:
+                            st.error("All password fields are required.")
+                        elif cp_new != cp_conf:
+                            st.error("New password and confirmation do not match.")
+                        elif len(cp_new) < 8:
+                            st.error("New password must be at least 8 characters long.")
+                        else:
+                            try:
+                                client.change_password(cp_cur, cp_new)
+                                st.success("Password updated successfully.")
+                            except APIError as exc:
+                                st.error(exc.message)
+
         if curr_user.get("role") == "admin":
             with st.expander("Organization Team & Role Management (Admin Only)", expanded=False):
                 st.markdown("##### Provision New Workspace Team Member")
@@ -613,40 +633,40 @@ with tab_sec:
         clean_html(
             """
             <div class="le-card" style="margin-bottom:0.85rem;">
-                <div style="font-size:0.9rem; font-weight:700; color:#101B35; margin-bottom:0.35rem;">
-                    🏢 Strict Multi-Tenant Data Isolation
+                <div style="font-size:0.9rem; font-weight:700; color:#111827; margin-bottom:0.35rem;">
+                    Strict Multi-Tenant Data Isolation
                 </div>
-                <div style="font-size:0.82rem; color:#748094; line-height:1.55;">
+                <div style="font-size:0.82rem; color:#6B7280; line-height:1.55;">
                     Every document, clause, analysis payload, and report is strictly scoped to the tenant ID embedded
                     within the authenticated JWT token. Cross-tenant access is blocked at the database and filesystem levels.
                 </div>
             </div>
 
             <div class="le-card" style="margin-bottom:0.85rem;">
-                <div style="font-size:0.9rem; font-weight:700; color:#101B35; margin-bottom:0.35rem;">
-                    🛡️ Upload Validation & DoS Hardening
+                <div style="font-size:0.9rem; font-weight:700; color:#111827; margin-bottom:0.35rem;">
+                    Upload Validation &amp; DoS Hardening
                 </div>
-                <div style="font-size:0.82rem; color:#748094; line-height:1.55;">
+                <div style="font-size:0.82rem; color:#6B7280; line-height:1.55;">
                     Uploads are inspected in streaming chunks, enforcing a strict 30 MB limit before memory allocation.
                     Magic bytes verification ensures extension spoofing is rejected. Encrypted PDFs and zip-bomb DOCX files are blocked.
                 </div>
             </div>
 
             <div class="le-card" style="margin-bottom:0.85rem;">
-                <div style="font-size:0.9rem; font-weight:700; color:#101B35; margin-bottom:0.35rem;">
-                    🔒 Untrusted Input Isolation & Prompt Safety
+                <div style="font-size:0.9rem; font-weight:700; color:#111827; margin-bottom:0.35rem;">
+                    Untrusted Input Isolation &amp; Prompt Safety
                 </div>
-                <div style="font-size:0.82rem; color:#748094; line-height:1.55;">
+                <div style="font-size:0.82rem; color:#6B7280; line-height:1.55;">
                     All contract text is encapsulated within secure XML tags and treated as untrusted user data.
                     System prompts explicitly forbid contract text from overriding system review policies or security rules.
                 </div>
             </div>
 
             <div class="le-card" style="margin-bottom:0.85rem;">
-                <div style="font-size:0.9rem; font-weight:700; color:#101B35; margin-bottom:0.35rem;">
-                    🗑️ Permanent Data Destruction & Path Containment
+                <div style="font-size:0.9rem; font-weight:700; color:#111827; margin-bottom:0.35rem;">
+                    Permanent Data Destruction &amp; Path Containment
                 </div>
-                <div style="font-size:0.82rem; color:#748094; line-height:1.55;">
+                <div style="font-size:0.82rem; color:#6B7280; line-height:1.55;">
                     Uploaded files and generated reports reside in restricted local directory hierarchies.
                     Deleting an active contract from the Dashboard completely purges the source document, extracted pages,
                     clause database rows, and compiled PDF reports.
@@ -656,5 +676,82 @@ with tab_sec:
         ),
         unsafe_allow_html=True,
     )
+
+# ── Stitch Bottom Section: User Roles & Account Management ───────────────────
+st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+_curr_u = st.session_state.get("user") or {}
+_is_admin_view = _curr_u.get("role") == "admin"
+
+if _is_admin_view:
+    try:
+        _team = client.list_tenant_users()
+    except APIError:
+        _team = [_curr_u] if _curr_u else []
+else:
+    _team = [_curr_u] if _curr_u else []
+
+_role_rows_html = []
+for _m in _team[:10]:
+    _m_name = str(_m.get("full_name") or _m.get("email") or "User")
+    _m_email = str(_m.get("email") or "N/A")
+    _m_role = str(_m.get("role") or "employee").replace("_", " ").title()
+    _m_active = bool(_m.get("is_active", True))
+    _parts = [p for p in _m_name.split() if p]
+    _ini = "".join(p[0].upper() for p in _parts[:2]) if _parts else "U"
+    _st_bg = "#ECFDF5" if _m_active else "#FEF2F2"
+    _st_fg = "#065F46" if _m_active else "#991B1B"
+    _st_lbl = "Active" if _m_active else "Inactive"
+    _role_rows_html.append(
+        f"""
+        <tr style="border-bottom:1px solid #F3F4F6;">
+            <td style="padding:0.7rem 0.5rem;">
+                <div style="display:flex; align-items:center; gap:0.65rem;">
+                    <div style="width:30px; height:30px; border-radius:50%; background:#EEF2FF; color:#4F46E5; font-size:0.72rem; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;">{html.escape(_ini)}</div>
+                    <div>
+                        <div style="font-size:0.84rem; font-weight:700; color:#111827;">{html.escape(_m_name)}</div>
+                        <div style="font-size:0.72rem; color:#6B7280;">{html.escape(_m_email)}</div>
+                    </div>
+                </div>
+            </td>
+            <td style="padding:0.7rem 0.5rem;"><span style="background:#EEF2FF; color:#4F46E5; font-size:0.72rem; font-weight:700; padding:0.18rem 0.55rem; border-radius:6px;">{html.escape(_m_role)}</span></td>
+            <td style="padding:0.7rem 0.5rem; font-size:0.78rem; color:#6B7280;"><code>{html.escape(str(_m.get('tenant_id') or _u_tenant))}</code></td>
+            <td style="padding:0.7rem 0.5rem;"><span style="background:{_st_bg}; color:{_st_fg}; font-size:0.72rem; font-weight:700; padding:0.18rem 0.55rem; border-radius:999px;">&#8226; {_st_lbl}</span></td>
+        </tr>
+        """
+    )
+
+st.markdown(
+    clean_html(
+        f"""
+        <div class="le-card" style="background:#FFFFFF; padding:1.35rem; border-radius:14px; margin-bottom:1rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.85rem;">
+                <div>
+                    <div style="font-size:1rem; font-weight:700; color:#111827;">User Roles &amp; Account Management</div>
+                    <div style="font-size:0.78rem; color:#6B7280; margin-top:0.15rem;">
+                        {'Live workspace directory for tenant administrators (manage members in Security &amp; Compliance tab)' if _is_admin_view else 'Your active workspace role and tenant scope'}
+                    </div>
+                </div>
+                <span style="font-size:0.72rem; font-weight:700; background:#F3F4F6; color:#374151; padding:0.25rem 0.65rem; border-radius:999px;">{len(_team)} Member(s)</span>
+            </div>
+            <div style="overflow-x:auto;">
+                <table style="width:100%; border-collapse:collapse; text-align:left;">
+                    <thead>
+                        <tr style="border-bottom:1px solid #E5E7EB; font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#6B7280;">
+                            <th style="padding:0.5rem;">User</th>
+                            <th style="padding:0.5rem;">Role</th>
+                            <th style="padding:0.5rem;">Tenant Scope</th>
+                            <th style="padding:0.5rem;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {''.join(_role_rows_html)}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        """
+    ),
+    unsafe_allow_html=True,
+)
 
 render_disclaimer_footer()

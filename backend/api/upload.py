@@ -5,13 +5,14 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.agents.extraction_agent import ExtractionAgent
 from backend.api.access import document_scope, get_accessible_document
 from backend.auth.deps import get_current_user
 from backend.config import Settings, get_settings
-from backend.database import Document, User, get_db
+from backend.database import Document, RiskAssessment, User, get_db
 from backend.guardrails.document_guard import (
     DocumentValidationError,
     resolve_contained_path,
@@ -186,7 +187,35 @@ def list_documents(
 ):
     """List uploaded documents scoped strictly to the authenticated user's tenant."""
     docs = document_scope(db.query(Document), current_user).order_by(Document.upload_date.desc()).all()
-    return [DocumentSummary.model_validate(doc) for doc in docs]
+    if not docs:
+        return []
+
+    doc_ids = [d.document_id for d in docs]
+    severity_rows = (
+        db.query(RiskAssessment.document_id, RiskAssessment.risk_level, func.count(RiskAssessment.id))
+        .filter(
+            RiskAssessment.document_id.in_(doc_ids),
+            RiskAssessment.risk_score.isnot(None),
+            RiskAssessment.risk_level.in_(["critical", "high", "medium", "low"]),
+            RiskAssessment.finding_type.notin_(["uncertain_finding", "missing_information", "no_notable_risk"]),
+        )
+        .group_by(RiskAssessment.document_id, RiskAssessment.risk_level)
+        .all()
+    )
+    counts_by_doc: dict[str, dict[str, int]] = {}
+    for d_id, lvl, cnt in severity_rows:
+        counts_by_doc.setdefault(d_id, {})[str(lvl).lower()] = int(cnt)
+
+    results: list[DocumentSummary] = []
+    for doc in docs:
+        summary = DocumentSummary.model_validate(doc)
+        c_map = counts_by_doc.get(doc.document_id, {})
+        summary.critical_count = c_map.get("critical", 0)
+        summary.high_count = c_map.get("high", 0)
+        summary.medium_count = c_map.get("medium", 0)
+        summary.low_count = c_map.get("low", 0)
+        results.append(summary)
+    return results
 
 
 @router.get("/documents/{document_id}", response_model=DocumentDetailResponse)

@@ -140,85 +140,114 @@ def render_risk_score_gauge(
 
 
 def render_risk_finding_card(finding: dict, index: int) -> None:
-    """Render an individual risk finding in an enterprise SaaS card."""
+    """Render an individual risk finding matching the Stitch Risk Assessment card layout."""
     level = str(finding.get("risk_level", "no_notable_risk")).lower()
-    color = RISK_COLORS.get(level, "#748094")
+    color = RISK_COLORS.get(level, "#6B7280")
     score = finding.get("risk_score")
-    clause_id = finding.get("clause_id", "")
-    title = finding.get("risk_title") or finding.get("clause_title") or clause_id
+    clause_id = str(finding.get("clause_id") or "")
+    category = str(finding.get("category") or "General")
+    title = str(finding.get("risk_title") or finding.get("clause_title") or clause_id)
     loc_label = format_location_label(finding)
     verified = finding.get("verified", True)
-    finding_type = finding.get("finding_type", "detected_risk")
-
-    badge = risk_badge_html(level)
-    score_html = f"<span style='font-size:0.85rem; font-weight:700; color:{color};'>{score}/100</span>" if score is not None else "<span style='font-size:0.78rem; color:#748094;'>Unscored Routine Clause</span>"
     v_notes = finding.get("verification_notes")
 
+    badge = risk_badge_html(level)
+    if score is not None:
+        score_pill = (
+            f"<span style='background:{color}14; color:{color}; border:1px solid {color}35; "
+            f"font-size:0.76rem; font-weight:800; padding:0.22rem 0.6rem; border-radius:999px; font-variant-numeric:tabular-nums;'>"
+            f"{float(score):.0f} / 100</span>"
+        )
+    else:
+        score_pill = "<span style='background:#F3F4F6; color:#6B7280; font-size:0.74rem; font-weight:600; padding:0.22rem 0.6rem; border-radius:999px;'>Unscored</span>"
+
+    _chk_svg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>'
+    _warn_svg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>'
+    _loc_svg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>'
+    _act_svg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>'
+
     if verified:
-        ver_pill = '<span style="background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0; padding:0.18rem 0.55rem; border-radius:999px; font-size:0.72rem; font-weight:700;">🟢 Verified Grounded</span>'
+        ver_pill = f'<span style="display:inline-flex; align-items:center; gap:0.3rem; background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0; padding:0.2rem 0.6rem; border-radius:999px; font-size:0.72rem; font-weight:700;">{_chk_svg} Verified Citation</span>'
     elif v_notes and "location" in v_notes.lower():
-        ver_pill = f'<span style="background:#FFFBEB; color:#92400E; border:1px solid #FDE68A; padding:0.18rem 0.55rem; border-radius:999px; font-size:0.72rem; font-weight:700;" title="{html.escape(v_notes)}">🟡 Unverified Citation</span>'
+        ver_pill = f'<span style="display:inline-flex; align-items:center; gap:0.3rem; background:#FFFBEB; color:#92400E; border:1px solid #FDE68A; padding:0.2rem 0.6rem; border-radius:999px; font-size:0.72rem; font-weight:700;" title="{html.escape(v_notes)}">{_warn_svg} Unverified Citation</span>'
     else:
         note_title = html.escape(v_notes) if v_notes else "Insufficient verbatim quote match"
-        ver_pill = f'<span style="background:#FEF2F2; color:#991B1B; border:1px solid #FECACA; padding:0.18rem 0.55rem; border-radius:999px; font-size:0.72rem; font-weight:700;" title="{note_title}">⚠️ Insufficient Evidence</span>'
+        ver_pill = f'<span style="display:inline-flex; align-items:center; gap:0.3rem; background:#FEF2F2; color:#991B1B; border:1px solid #FECACA; padding:0.2rem 0.6rem; border-radius:999px; font-size:0.72rem; font-weight:700;" title="{note_title}">{_warn_svg} Insufficient Evidence</span>'
 
     notes_html = f"<div style='font-size:0.75rem; color:#D97706; margin-top:0.35rem;'><em>Audit Note: {html.escape(v_notes)}</em></div>" if (v_notes and not verified) else ""
 
+    orig_text = str(finding.get("original_clause") or "").strip()
+    orig_preview = (orig_text[:420] + "...") if len(orig_text) > 420 else orig_text
+    if not orig_preview:
+        orig_preview = "Original clause text unavailable."
+
+    explanation = str(finding.get("explanation") or "No detailed explanation provided.")
+    impact = str(finding.get("potential_impact") or "Potential commercial or legal exposure requires review.")
+    suggested = str(finding.get("suggested_action") or "Review wording with legal counsel.")
+
     finding_html = f"""
-    <div class="le-card" style="border-left: 4px solid {color}; margin-bottom: 1.15rem;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
-            <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;">
-                <span style="background:#101B35; color:#FFFFFF; font-size:0.75rem; font-weight:700; padding:0.2rem 0.55rem; border-radius:6px; letter-spacing:0.04em;">
-                    {html.escape(str(clause_id))}
-                </span>
-                <span style="font-size:1.05rem; font-weight:700; color:#101B35;">
-                    {html.escape(str(title))}
-                </span>
+    <div style="background:#FFFFFF; border:1px solid #E5E7EB; border-radius:14px; box-shadow:0 1px 3px rgba(17,24,39,0.04); margin-bottom:1.1rem; overflow:hidden;">
+        <div style="padding:1.25rem 1.35rem 1.05rem 1.35rem;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.65rem; margin-bottom:0.35rem;">
+                <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;">
+                    {badge}
+                    <span style="font-size:1.05rem; font-weight:700; color:#111827; letter-spacing:-0.01em;">
+                        {html.escape(title)}
+                    </span>
+                </div>
+                <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                    {ver_pill}
+                    {score_pill}
+                </div>
             </div>
-            <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
-                {badge}
-                {score_html}
-                <span style="font-size:0.78rem; color:#748094; font-weight:600; background:#F1F4F9; padding:0.2rem 0.55rem; border-radius:6px;">
-                    📍 {html.escape(loc_label)}
-                </span>
-                {ver_pill}
+            <div style="display:flex; align-items:center; gap:0.45rem; font-size:0.76rem; color:#6B7280; margin-bottom:0.9rem;">
+                <span style="color:#4F46E5; display:inline-flex;">{_loc_svg}</span>
+                <span>{html.escape(loc_label)}</span>
+                <span>&bull;</span>
+                <span>{html.escape(category)}</span>
+                <span>&bull;</span>
+                <code>{html.escape(clause_id)}</code>
+            </div>
+
+            <div style="background:#F8FAFC; border:1px solid #F1F5F9; border-left:3px solid {color}; border-radius:10px; padding:0.85rem 1rem; margin-bottom:1rem;">
+                <div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#6B7280; margin-bottom:0.35rem;">
+                    ORIGINAL CONTRACT CLAUSE
+                </div>
+                <div style="font-size:0.84rem; color:#1F2937; font-style:italic; line-height:1.55;">
+                    &ldquo;{html.escape(orig_preview)}&rdquo;
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:1.1rem;">
+                <div>
+                    <div style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#6B7280; margin-bottom:0.3rem;">
+                        RISK EXPLANATION
+                    </div>
+                    <div style="font-size:0.83rem; color:#374151; line-height:1.55;">
+                        {html.escape(explanation)}
+                        {notes_html}
+                    </div>
+                </div>
+                <div>
+                    <div style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#6B7280; margin-bottom:0.3rem;">
+                        POTENTIAL IMPACT
+                    </div>
+                    <div style="font-size:0.83rem; color:#374151; line-height:1.55;">
+                        {html.escape(impact)}
+                    </div>
+                </div>
             </div>
         </div>
-
-        <div style="font-size:0.85rem; color:#172033; line-height:1.55; margin-bottom:0.75rem;">
-            <strong style="color:#101B35;">Explanation:</strong> {html.escape(str(finding.get('explanation', '')))}
-            {notes_html}
-        </div>
-
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:0.75rem; margin-top:0.65rem;">
-            <div style="background:#FFF9F5; border:1px solid #FFE4D6; border-radius:8px; padding:0.65rem 0.85rem;">
-                <div style="font-size:0.74rem; font-weight:700; text-transform:uppercase; color:#C2410C; margin-bottom:0.2rem;">
-                    ⚡ Potential Legal & Business Impact
-                </div>
-                <div style="font-size:0.82rem; color:#7C2D12;">
-                    {html.escape(str(finding.get('potential_impact', 'Not specified.')))}
-                </div>
-            </div>
-
-            <div style="background:#F0F6FF; border:1px solid #D6E4FF; border-radius:8px; padding:0.65rem 0.85rem;">
-                <div style="font-size:0.74rem; font-weight:700; text-transform:uppercase; color:#2563EB; margin-bottom:0.2rem;">
-                    💡 Recommended Counsel Action
-                </div>
-                <div style="font-size:0.82rem; color:#1E40AF;">
-                    {html.escape(str(finding.get('suggested_action', 'Review with legal counsel.')))}
-                </div>
+        <div style="background:#F9FAFB; border-top:1px solid #F3F4F6; padding:0.75rem 1.35rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.65rem;">
+            <div style="display:flex; align-items:center; gap:0.5rem; font-size:0.82rem; color:#111827; flex:1; min-width:240px;">
+                <span style="color:#4F46E5; display:inline-flex; flex-shrink:0;">{_act_svg}</span>
+                <span><strong style="color:#374151;">Suggested Action:</strong> {html.escape(suggested)}</span>
             </div>
         </div>
     </div>
     """
     st.markdown(_clean_html(finding_html), unsafe_allow_html=True)
 
-    with st.expander(f"Inspect verbatim contract clause text ({clause_id} • {loc_label})"):
-        st.text_area(
-            f"Original Clause {clause_id}",
-            value=finding.get("original_clause", ""),
-            height=120,
-            disabled=True,
-            key=f"risk_orig_{clause_id}_{index}",
-            label_visibility="collapsed",
-        )
+    if len(orig_text) > 420:
+        with st.expander(f"Read full verbatim clause ({clause_id} • {loc_label})"):
+            st.code(orig_text, language=None)

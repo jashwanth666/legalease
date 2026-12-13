@@ -159,17 +159,25 @@ for d in analyzed_docs:
     doc_id = d.get("document_id")
     if not doc_id:
         continue
-    if doc_id not in analysis_cache:
-        try:
-            analysis_cache[doc_id] = client.get_analysis(doc_id)
-        except APIError:
-            analysis_cache[doc_id] = {}
-    overview = (analysis_cache.get(doc_id) or {}).get("risk_distribution") or {}
+    if d.get("critical_count") is not None:
+        overview = {
+            "critical": int(d.get("critical_count") or 0),
+            "high": int(d.get("high_count") or 0),
+            "medium": int(d.get("medium_count") or 0),
+            "low": int(d.get("low_count") or 0),
+        }
+    else:
+        if doc_id not in analysis_cache:
+            try:
+                analysis_cache[doc_id] = client.get_analysis(doc_id)
+            except APIError:
+                analysis_cache[doc_id] = {}
+        overview = (analysis_cache.get(doc_id) or {}).get("risk_distribution") or {}
     overview_by_doc[doc_id] = overview
-    crit_clauses += int(overview.get("critical") or d.get("critical_count") or 0)
-    high_clauses += int(overview.get("high") or d.get("high_count") or 0)
-    med_clauses += int(overview.get("medium") or d.get("medium_count") or 0)
-    low_clauses += int(overview.get("low") or d.get("low_count") or 0)
+    crit_clauses += int(overview.get("critical") or 0)
+    high_clauses += int(overview.get("high") or 0)
+    med_clauses += int(overview.get("medium") or 0)
+    low_clauses += int(overview.get("low") or 0)
 
 total_scored_clauses = crit_clauses + high_clauses + med_clauses + low_clauses
 

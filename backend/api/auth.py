@@ -19,6 +19,7 @@ from backend.schemas.auth import (
     AdminCreateUserRequest,
     AdminUpdateUserRequest,
     BootstrapStatusResponse,
+    ChangePasswordRequest,
     TokenResponse,
     UserLoginRequest,
     UserRegisterRequest,
@@ -332,6 +333,30 @@ def get_current_user_profile(
 ):
     """Retrieve authenticated user's profile and organization context."""
     return current_user
+
+
+@router.post("/change-password")
+def change_password(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Allow an authenticated user to change their password after verifying the current one."""
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+    if payload.current_password == payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must differ from the current password.",
+        )
+
+    current_user.hashed_password = hash_password(payload.new_password)
+    db.commit()
+    logger.info("Password changed for user=%s", current_user.email)
+    return {"status": "ok", "message": "Password updated successfully."}
 
 
 @router.post("/users", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
