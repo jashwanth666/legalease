@@ -409,6 +409,9 @@ def merge_results_node(state: dict[str, Any]) -> dict[str, Any]:
     for r in state.get("risk_results", []):
         sources.add(r.get("analysis_source", "deterministic_fallback"))
     for comp in state.get("comparison_results", []):
+        # A clause with no matching reference template was never sent to the model: not an AI failure
+        if comp.get("insufficient_evidence"):
+            continue
         sources.add(comp.get("analysis_source", "deterministic_fallback"))
     meta = state.get("contract_metadata") or {}
     if meta.get("extraction_source"):

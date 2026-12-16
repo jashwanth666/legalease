@@ -100,3 +100,29 @@ def test_pdf_summary_markdown_is_rendered_not_printed():
     assert "<b>bold</b>" in texts[2]
     assert any("<i>Medium</i>" in t for t in texts)
     assert not any(t.lstrip().startswith(("#", "*")) for t in texts)
+
+
+def test_skipped_comparisons_do_not_mark_an_ai_run_as_fallback():
+    from backend.graph.nodes import merge_results_node
+
+    state = {
+        "classified_clauses": [{"classification_source": "gemini"}],
+        "risk_results": [{"analysis_source": "gemini"}],
+        "comparison_results": [
+            {"analysis_source": "gemini"},
+            {"analysis_source": "deterministic_fallback", "insufficient_evidence": True},
+        ],
+        "llm_telemetry": [{"gemini_status": "ok", "fallback_used": False}],
+    }
+    merged = merge_results_node(state)
+    assert merged["analysis_mode"] == "gemini"
+    assert merged["gemini_status"] == "ok"
+    assert merged["fallback_used"] is False
+
+
+def test_page_citations_are_removed_only_for_word_documents():
+    from backend.agents.summary_agent import _strip_invented_pages
+
+    text = "Cap (CL-011 | DOCX Para 41, Page 8): see notes (page 3)."
+    assert _strip_invented_pages(text, [{"location_type": "docx_paragraph"}]) == "Cap (CL-011 | DOCX Para 41): see notes."
+    assert _strip_invented_pages(text, [{"location_type": "pdf_page"}]) == text

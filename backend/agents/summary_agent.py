@@ -143,6 +143,21 @@ def _format_location_label(item: dict[str, Any]) -> str:
     return f"Page {item.get('page_number', 1)}"
 
 
+_PAGE_CITATION = re.compile(
+    r"\s*\((?:pages?|pg\.?)\s*\d+(?:\s*[-–]\s*\d+)?\)|\s*[,;|]\s*(?:pages?|pg\.?)\s*\d+(?:\s*[-–]\s*\d+)?",
+    re.I,
+)
+
+
+def _has_no_pages(risk_results: list[dict[str, Any]]) -> bool:
+    return any(r.get("location_type") == "docx_paragraph" for r in risk_results)
+
+
+def _strip_invented_pages(body: str, risk_results: list[dict[str, Any]]) -> str:
+    """Word files have no fixed pages, so any page citation the model adds is invented."""
+    return _PAGE_CITATION.sub("", body) if _has_no_pages(risk_results) else body
+
+
 class SummaryAgent:
     """Handles missing clause detection, evidence verification, and executive summaries."""
 
@@ -996,7 +1011,15 @@ class SummaryAgent:
             for m in missing_clauses.get("missing_categories", [])
         ]
 
+        location_note = (
+            "Location rule: this is a Word document with no page numbers. Cite paragraph locations only; "
+            "never mention a page number.\n"
+            if _has_no_pages(risk_results)
+            else ""
+        )
+
         return (
+            f"{location_note}"
             f"Document: {wrap_untrusted_contract_text(filename)}\n"
             f"Detected Type: {contract_type}\n"
             f"Illustrative Overall Risk Score: {overview.overall_risk_score}/100 ({overview.overall_risk_level.upper()})\n"
@@ -1021,7 +1044,7 @@ class SummaryAgent:
             filename, contract_type, overview, risk_results, comparison_results, missing_clauses
         )
         body = await self.llm_service.ainvoke_text(SUMMARY_SYSTEM_PROMPT, user_prompt)
-        return f"{body}\n\nDisclaimer: {LEGAL_DISCLAIMER}"
+        return f"{_strip_invented_pages(body, risk_results)}\n\nDisclaimer: {LEGAL_DISCLAIMER}"
 
     def _generate_with_gemini(
         self,
@@ -1036,7 +1059,7 @@ class SummaryAgent:
             filename, contract_type, overview, risk_results, comparison_results, missing_clauses
         )
         body = self.llm_service.invoke_text(SUMMARY_SYSTEM_PROMPT, user_prompt)
-        return f"{body}\n\nDisclaimer: {LEGAL_DISCLAIMER}"
+        return f"{_strip_invented_pages(body, risk_results)}\n\nDisclaimer: {LEGAL_DISCLAIMER}"
 
     @staticmethod
     def _generate_deterministic_summary(
