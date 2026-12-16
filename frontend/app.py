@@ -15,6 +15,46 @@ from frontend.components.sidebar import CUSTOM_CSS, get_api_client
 from frontend.utils.api_client import APIError, LegalEaseAPIClient
 
 
+# --- Session persistence across browser reloads -------------------------------------------
+# A page reload starts a new Streamlit session with empty session_state. The JWT is therefore
+# mirrored into a first-party browser cookie and restored on the next session. The backend
+# still validates it on every request (/api/auth/me below), and sign-out revokes it server-side.
+SESSION_COOKIE = "le_session"
+SESSION_COOKIE_MAX_AGE = 24 * 60 * 60  # matches the backend's default 24 h token lifetime
+
+
+def _restore_session_from_cookie() -> None:
+    if st.session_state.get("auth_token") or st.session_state.get("signed_out"):
+        return
+    try:
+        saved = st.context.cookies.get(SESSION_COOKIE)
+    except Exception:
+        saved = None
+    if saved:
+        st.session_state["auth_token"] = saved
+
+
+def _sync_session_cookie() -> None:
+    """Write or delete the browser cookie so it mirrors the current auth state."""
+    token = st.session_state.get("auth_token")
+    if token:
+        if st.session_state.get("_cookie_token") == token:
+            return
+        st.session_state["_cookie_token"] = token
+        js = (
+            f"const secure = location.protocol === 'https:' ? '; Secure' : '';"
+            f"document.cookie = '{SESSION_COOKIE}=' + encodeURIComponent({token!r}) + "
+            f"'; Path=/; Max-Age={SESSION_COOKIE_MAX_AGE}; SameSite=Strict' + secure;"
+        )
+    else:
+        if not st.session_state.pop("_cookie_token", None) and not st.context.cookies.get(SESSION_COOKIE):
+            return
+        js = f"document.cookie = '{SESSION_COOKIE}=; Path=/; Max-Age=0; SameSite=Strict';"
+    st.html(f"<script>{js}</script>", unsafe_allow_javascript=True, width="content")
+
+
+_restore_session_from_cookie()
+
 is_authenticated = bool(st.session_state.get("auth_token"))
 st.set_page_config(
     page_title="LegalEase | Enterprise Legal AI",
@@ -595,10 +635,12 @@ client = get_api_client()
 token = st.session_state.get("auth_token")
 
 if not token:
+    _sync_session_cookie()
     render_auth_view(client)
     st.stop()
 
 # Ensure token and authenticated user account still exist in backend
+client.set_token(token)
 try:
     st.session_state["user"] = client.get_me()
 except APIError:
@@ -606,8 +648,11 @@ except APIError:
     st.session_state.pop("user", None)
     st.session_state.pop("selected_document_id", None)
     client.set_token(None)
+    _sync_session_cookie()
     render_auth_view(client)
     st.stop()
+
+_sync_session_cookie()
 
 pages = [
     st.Page("pages/1_Dashboard.py", title="Dashboard", default=True),

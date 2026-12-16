@@ -47,7 +47,7 @@ def _evaluate_single_case(case: EvaluationCase) -> dict[str, Any]:
     clause_dicts = [c.model_dump() for c in clauses]
     risk_dicts = [r.model_dump() for r in risk_findings]
 
-    missing_summary = SummaryAgent.detect_missing_clauses(detected_type, classified_dicts)
+    missing_summary = SummaryAgent.detect_missing_clauses(detected_type, classified_dicts, clauses=clause_dicts)
 
     meta_agent = MetadataAgent(llm_service=offline_llm)
     metadata_obj = meta_agent.extract_metadata(

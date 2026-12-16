@@ -235,6 +235,8 @@ def run_contract_analysis_task(document_id: str, settings: Settings) -> None:
         db_session.commit()
 
         runtime_config = {
+            "llm_provider": settings.active_llm_provider,
+            "ollama_model": settings.ollama_model,
             "groq_api_key": settings.groq_api_key,
             "groq_model": settings.groq_model,
             "gemini_api_key": settings.gemini_api_key,

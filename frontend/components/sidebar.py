@@ -85,6 +85,31 @@ div[data-baseweb="input"] input:-webkit-autofill:active {
     padding: 0 !important;
 }
 
+[data-testid="stSidebar"] iframe {
+    display: none !important;
+    height: 0 !important;
+}
+
+/* Modal dialogs: centre vertically (Streamlit pins them to the top) with a soft blurred backdrop */
+div[data-testid="stDialog"] {
+    align-items: center !important;
+    padding-top: 1rem !important;
+    padding-bottom: 1rem !important;
+    background: rgba(15, 23, 42, 0.45) !important;
+    backdrop-filter: blur(3px);
+}
+div[data-testid="stDialog"] div[role="dialog"] {
+    margin: auto !important;
+    border-radius: 18px !important;
+    border: 1px solid #E5E7EB !important;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(15, 23, 42, 0.06) !important;
+    animation: le-dialog-in 0.18s ease-out;
+}
+@keyframes le-dialog-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 /* Hide Streamlit Chrome for Clean SaaS Look */
 #MainMenu { visibility: hidden; }
 footer { visibility: hidden; }
@@ -1024,6 +1049,36 @@ def render_sidebar_context(client: LegalEaseAPIClient) -> tuple[dict | None, lis
                 key="sidebar_active_contract",
                 label_visibility="collapsed",
             )
+            st.iframe(
+                """
+                <script>
+                (function() {
+                    const doc = window.parent.document;
+                    const patchInputs = () => {
+                        doc.querySelectorAll('[data-testid="stSelectbox"] input, [data-testid="stMultiSelect"] input').forEach(el => {
+                            if (el.getAttribute('autocomplete') !== 'one-time-code') {
+                                el.setAttribute('autocomplete', 'one-time-code');
+                                el.setAttribute('data-lpignore', 'true');
+                                el.setAttribute('data-1p-ignore', 'true');
+                                el.setAttribute('data-bwignore', 'true');
+                                el.setAttribute('data-form-type', 'other');
+                            }
+                            if (el.closest('[data-testid="stSidebar"]')) {
+                                el.readOnly = true;
+                            }
+                        });
+                    };
+                    patchInputs();
+                    if (!window.parent.__leSelectboxObserver) {
+                        const obs = new MutationObserver(patchInputs);
+                        obs.observe(doc.body, { childList: true, subtree: true });
+                        window.parent.__leSelectboxObserver = obs;
+                    }
+                })();
+                </script>
+                """,
+                height=1,
+            )
             selected_id = options[chosen_label]
             st.session_state["selected_document_id"] = selected_id
         else:
@@ -1061,6 +1116,8 @@ def render_sidebar_context(client: LegalEaseAPIClient) -> tuple[dict | None, lis
                 st.session_state.pop("auth_token", None)
                 st.session_state.pop("user", None)
                 st.session_state.pop("selected_document_id", None)
+                # Tell app.py not to restore the old session cookie and to delete it in the browser
+                st.session_state["signed_out"] = True
                 st.rerun()
 
     return health_data, docs, selected_id

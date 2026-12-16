@@ -103,9 +103,17 @@ def record_stage_progress(document_id: str, stage_name: str) -> None:
 def _resolve_runtime_paths(state: dict[str, Any]) -> dict[str, Any]:
     settings = get_settings()
     cfg = state.get("runtime_config") or {}
+    provider = cfg.get("llm_provider", settings.active_llm_provider)
     if "api_key" in cfg:
         api_key = cfg["api_key"]
         model_name = cfg.get("model_name")
+    elif provider == "ollama":
+        # Local model: LLMService(api_key=None) resolves to Ollama from settings
+        api_key = None
+        model_name = cfg.get("ollama_model", settings.ollama_model)
+    elif provider == "gemini":
+        api_key = cfg.get("gemini_api_key", settings.gemini_api_key)
+        model_name = cfg.get("gemini_model", settings.gemini_model)
     elif "groq_api_key" in cfg or ("gemini_api_key" not in cfg and settings.has_groq_key):
         groq_key = (cfg.get("groq_api_key", settings.groq_api_key) or "").strip()
         gem_key = (cfg.get("gemini_api_key", settings.gemini_api_key) or "").strip()
@@ -120,6 +128,7 @@ def _resolve_runtime_paths(state: dict[str, Any]) -> dict[str, Any]:
         model_name = cfg.get("gemini_model", settings.gemini_model)
 
     return {
+        "provider": "ollama" if (provider == "ollama" and api_key is None) else None,
         "api_key": api_key,
         "model_name": model_name,
         "extracted_dir": Path(cfg.get("extracted_dir", settings.extracted_dir)),
@@ -273,7 +282,7 @@ async def classify_clauses_node(state: dict[str, Any]) -> dict[str, Any]:
     try:
         cfg = _resolve_runtime_paths(state)
         clauses = [ExtractedClause.model_validate(c) for c in state.get("clauses", [])]
-        llm = LLMService(api_key=cfg["api_key"], model_name=cfg["model_name"])
+        llm = LLMService(api_key=cfg["api_key"], model_name=cfg["model_name"], provider=cfg["provider"])
         agent = ClassificationAgent(llm_service=llm)
 
         classifications, mode = await agent.aclassify_clauses(clauses)
@@ -297,7 +306,7 @@ async def risk_assessment_node(state: dict[str, Any]) -> dict[str, Any]:
         classified = [
             ClauseClassification.model_validate(c) for c in state.get("classified_clauses", [])
         ]
-        llm = LLMService(api_key=cfg["api_key"], model_name=cfg["model_name"])
+        llm = LLMService(api_key=cfg["api_key"], model_name=cfg["model_name"], provider=cfg["provider"])
         agent = RiskAgent(llm_service=llm)
 
         findings, mode = await agent.aassess_clauses(clauses, classified)
@@ -320,7 +329,7 @@ async def rag_template_comparison_node(state: dict[str, Any]) -> dict[str, Any]:
         classified = [
             ClauseClassification.model_validate(c) for c in state.get("classified_clauses", [])
         ]
-        llm = LLMService(api_key=cfg["api_key"], model_name=cfg["model_name"])
+        llm = LLMService(api_key=cfg["api_key"], model_name=cfg["model_name"], provider=cfg["provider"])
         embedding_service = _get_cached_embedding_service()
         retriever = TemplateRetriever(
             vectorstore_dir=cfg["vectorstore_dir"],
@@ -357,7 +366,9 @@ def missing_clause_detection_node(state: dict[str, Any]) -> dict[str, Any]:
     try:
         contract_type = state.get("contract_type") or "General Commercial Agreement"
         classified_clauses = state.get("classified_clauses", [])
-        missing = SummaryAgent.detect_missing_clauses(contract_type, classified_clauses)
+        missing = SummaryAgent.detect_missing_clauses(
+            contract_type, classified_clauses, clauses=state.get("clauses", [])
+        )
         return {"missing_clauses": missing}
     except Exception as exc:
         logger.exception("Missing clause detection failed for document_id=%s", state.get("document_id"))
@@ -369,7 +380,7 @@ async def extract_metadata_node(state: dict[str, Any]) -> dict[str, Any]:
     record_stage_progress(state.get("document_id", ""), "metadata_extraction")
     try:
         cfg = _resolve_runtime_paths(state)
-        llm = LLMService(api_key=cfg["api_key"], model_name=cfg["model_name"])
+        llm = LLMService(api_key=cfg["api_key"], model_name=cfg["model_name"], provider=cfg["provider"])
         agent = MetadataAgent(llm_service=llm)
         metadata = await agent.aextract_metadata(
             full_text=state.get("extracted_text", ""),
@@ -468,7 +479,7 @@ async def generate_summary_node(state: dict[str, Any]) -> dict[str, Any]:
         risk_models = [RiskFinding.model_validate(r) for r in state.get("risk_results", [])]
         overview = calculate_overall_risk_overview(risk_models)
 
-        llm = LLMService(api_key=cfg["api_key"], model_name=cfg["model_name"])
+        llm = LLMService(api_key=cfg["api_key"], model_name=cfg["model_name"], provider=cfg["provider"])
         agent = SummaryAgent(llm_service=llm)
         summary_text, summary_mode = await agent.agenerate_summary(
             filename=state.get("filename", ""),

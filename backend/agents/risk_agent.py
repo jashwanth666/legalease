@@ -48,9 +48,9 @@ RISK_SYSTEM_PROMPT = (
 class RiskAgent:
     """Evaluates clause-level risks via Gemini or deterministic heuristic screening."""
 
-    def __init__(self, llm_service: LLMService | None = None, batch_size: int = 6) -> None:
+    def __init__(self, llm_service: LLMService | None = None, batch_size: int | None = None) -> None:
         self.llm_service = llm_service or LLMService()
-        self.batch_size = batch_size
+        self.batch_size = batch_size or self.llm_service.preferred_batch_size(6)
         self.last_run_meta: dict[str, object] = {
             "gemini_status": "ok" if self.llm_service.is_available else "missing_key",
             "fallback_used": False,
@@ -494,16 +494,33 @@ class RiskAgent:
             impacts.append("Easy to get locked into another full contract cycle if the notice deadline is missed.")
             actions.append("Change to opt-in renewal or shorten non-renewal notice to 30 days with reminder notice.")
 
-        if "without refund" in text_l or "for convenience" in text_l:
+        # Judge termination language sentence by sentence: a bare "for convenience" (e.g. "Headings
+        # are for convenience only") is not a termination right, and a termination-for-convenience
+        # right is only a refund risk when the same sentence denies a refund.
+        sentences = re.split(r"(?<=[.;])\s+", text_l)
+        no_refund_termination = any(
+            "terminat" in s and re.search(r"\b(without (any )?refund|no refund|non-refundable)\b", s)
+            for s in sentences
+        )
+        convenience_termination = any(
+            re.search(r"terminat\w*\b[^.;]{0,80}\bfor convenience\b", s) for s in sentences
+        )
+        if no_refund_termination:
             finding_type = "detected_risk"
             severity = max(severity, 68.0)
             unfavorable = max(unfavorable, 75.0)
             missing = max(missing, 70.0)
             if "No notable" in risk_title:
                 risk_title = "Unbalanced termination without refund"
-            reasons.append("Permits termination for convenience without refunding unused prepaid fees.")
+            reasons.append("Permits early termination without refunding unused prepaid fees.")
             impacts.append("Creates risk of losing prepaid fees if the counterparty terminates early.")
-            actions.append("Require pro-rata refund of prepaid, unused fees upon termination for convenience.")
+            actions.append("Require pro-rata refund of prepaid, unused fees upon early termination.")
+        elif convenience_termination and finding_type != "detected_risk":
+            finding_type = "uncertain_finding"
+            risk_title = f"Termination for convenience right ({category})"
+            reasons.append("Allows termination for convenience; check who holds the right and what is payable on exit.")
+            impacts.append("An early exit can strand sunk costs or leave work-in-progress payments open to dispute.")
+            actions.append("Confirm notice period, payment for work done, and refund of prepaid amounts on termination.")
 
         if "as is" in text_l and "without warranty" in text_l:
             finding_type = "detected_risk"

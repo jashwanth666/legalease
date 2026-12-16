@@ -78,19 +78,19 @@ def create_app() -> FastAPI:
         from backend.services.llm_service import LLMService, get_provider_connectivity
 
         current = get_settings()
-        if current.has_groq_key:
-            active_provider = "groq"
+        active_provider = current.active_llm_provider
+        if active_provider == "ollama":
+            active_model = f"Ollama ({current.ollama_model}, local)"
+        elif active_provider == "groq":
             active_model = f"Groq ({current.groq_model})"
-        elif current.has_gemini_key:
-            active_provider = "gemini"
+        elif active_provider == "gemini":
             active_model = current.gemini_model
         else:
-            active_provider = None
             active_model = "Deterministic Fallback"
 
         if active_provider is None:
             llm_status = "not_configured"
-            llm_status_detail = "No LLM API key is configured."
+            llm_status_detail = "No LLM provider is configured (set LLM_PROVIDER or an API key)."
         elif verify_llm:
             llm_status, llm_status_detail = LLMService().verify_connectivity()
         else:
@@ -99,7 +99,7 @@ def create_app() -> FastAPI:
                 llm_status, llm_status_detail = cached
             else:
                 llm_status = "configured"
-                llm_status_detail = "Credentials configured; live connectivity not yet verified."
+                llm_status_detail = ("Local Ollama model configured; live connectivity not yet verified." if active_provider == "ollama" else "Credentials configured; live connectivity not yet verified.")
 
         return HealthResponse(
             status="ok",

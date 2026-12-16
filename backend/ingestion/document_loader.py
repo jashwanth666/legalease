@@ -19,8 +19,8 @@ import pymupdf as fitz
 # Optional OCR engine imports — absence must not break the app
 # ---------------------------------------------------------------------------
 try:
-    import pytesseract
-    from PIL import Image  # pytesseract requires Pillow
+    import pytesseract  # type: ignore[import-not-found, import-untyped]
+    from PIL import Image  # type: ignore[import-not-found]
     _PYTESSERACT_AVAILABLE = True
 except Exception:
     _PYTESSERACT_AVAILABLE = False

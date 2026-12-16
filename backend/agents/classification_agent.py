@@ -67,9 +67,9 @@ def _normalize_category(raw_category: str) -> tuple[str, bool]:
 class ClassificationAgent:
     """Classifies extracted clauses using Gemini (batch) or explicit deterministic fallback."""
 
-    def __init__(self, llm_service: LLMService | None = None, batch_size: int = 8) -> None:
+    def __init__(self, llm_service: LLMService | None = None, batch_size: int | None = None) -> None:
         self.llm_service = llm_service or LLMService()
-        self.batch_size = batch_size
+        self.batch_size = batch_size or self.llm_service.preferred_batch_size(8)
         self.last_run_meta: dict[str, object] = {
             "gemini_status": "ok" if self.llm_service.is_available else "missing_key",
             "fallback_used": False,

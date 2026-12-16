@@ -27,9 +27,21 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
 
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     groq_api_key: str = ""
     groq_model: str = "qwen/qwen3.8-27b"
+    # Which LLM the pipeline uses: "ollama" (local, no API key or rate limits), "groq", "gemini",
+    # or "auto" (Groq if a key is set, else Gemini, else deterministic rules only).
+    llm_provider: str = "ollama"
+    # Cloud providers (Groq/Gemini): pace calls to stay under the plan's quota (0 = no pacing),
+    # retry rate-limited calls, and send Gemini more clauses per call so fewer calls are needed.
+    llm_requests_per_minute: int = 10
+    llm_rate_limit_retries: int = 5
+    gemini_batch_size: int = 15
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "llama3.2:3b"
+    ollama_num_ctx: int = 10240
+    ollama_timeout_seconds: float = 600.0
     embedding_model: str = "all-MiniLM-L6-v2"
 
     max_upload_size_mb: int = 30
@@ -148,6 +160,22 @@ class Settings(BaseSettings):
     def has_gemini_key(self) -> bool:
         key = (self.gemini_api_key or "").strip()
         return bool(key and key != "your_gemini_api_key_here")
+
+    @property
+    def active_llm_provider(self) -> str | None:
+        """Resolve LLM_PROVIDER to the provider the pipeline should use (None = deterministic only)."""
+        choice = (self.llm_provider or "auto").strip().lower()
+        if choice == "ollama":
+            return "ollama"
+        if choice == "groq":
+            return "groq" if self.has_groq_key else None
+        if choice == "gemini":
+            return "gemini" if self.has_gemini_key else None
+        if self.has_groq_key:
+            return "groq"
+        if self.has_gemini_key:
+            return "gemini"
+        return None
 
     @property
     def has_groq_key(self) -> bool:

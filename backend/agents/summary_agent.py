@@ -89,6 +89,22 @@ MISSING_EXPLANATIONS: dict[str, str] = {
     "Force Majeure": "No dedicated force majeure clause addressing extraordinary delays was detected.",
 }
 
+# Topics a clause can cover besides its primary category. Combined sections such as
+# "Confidentiality and Data" or "Governing Law and Disputes" carry one category label, so the
+# checklist also accepts explicit wording in the clause text as evidence that a topic is covered.
+SECONDARY_TOPIC_PATTERNS: dict[str, re.Pattern[str]] = {
+    "Data Protection": re.compile(r"\b(personal data|data protection|data breach|privacy)\b", re.I),
+    "Indemnification": re.compile(r"\b(indemnif(y|ies|ied|ication)|hold harmless)\b", re.I),
+    "Jurisdiction": re.compile(r"\b(governed by (the )?laws? of|governing law|jurisdiction)\b", re.I),
+    "Dispute Resolution": re.compile(r"\b(arbitration|mediation|disputes?)\b", re.I),
+    "Force Majeure": re.compile(r"\b(force majeure|act of god)\b", re.I),
+    "Renewal": re.compile(r"\b(renew(al|s|ed)?|auto-renew)\b", re.I),
+    "Warranties": re.compile(r"\b(warrant(y|ies|s)?)\b", re.I),
+    "Liability": re.compile(r"\b(limitation of liability|aggregate liability|shall not be liable)\b", re.I),
+    "Confidentiality": re.compile(r"\bconfidential information\b", re.I),
+}
+
+
 SUMMARY_SYSTEM_PROMPT = (
     "You are LegalEase's executive summary writer for startup founders and small business owners.\n"
     "Write a clear, plain-English executive summary covering:\n"
@@ -142,8 +158,13 @@ class SummaryAgent:
     def detect_missing_clauses(
         contract_type: str,
         classified_clauses: list[dict[str, Any]],
+        clauses: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
-        """Compare expected checklist for contract_type against detected clause categories."""
+        """Compare expected checklist for contract_type against detected clause categories.
+
+        When the extracted ``clauses`` are given, explicit wording in their text also counts as
+        coverage (see SECONDARY_TOPIC_PATTERNS), so combined sections are not reported as missing.
+        """
         checklist = CONTRACT_CHECKLISTS.get(
             contract_type, CONTRACT_CHECKLISTS["General Commercial Agreement"]
         )
@@ -157,6 +178,15 @@ class SummaryAgent:
             for c in classified_clauses
             if c.get("category") and c.get("category") != "Other"
         }
+
+        text_evidence: dict[str, list[str]] = {}
+        for clause in clauses or []:
+            text = f"{clause.get('section_title') or ''}\n{clause.get('original_text') or ''}"
+            for topic, pattern in SECONDARY_TOPIC_PATTERNS.items():
+                if pattern.search(text):
+                    text_evidence.setdefault(topic, []).append(str(clause.get("clause_id", "")))
+        all_detected |= set(text_evidence)
+        confident_categories |= set(text_evidence)
 
         missing_categories: list[dict[str, Any]] = []
         for category in checklist:
@@ -202,6 +232,7 @@ class SummaryAgent:
             "contract_type": contract_type,
             "checklist_categories": checklist,
             "detected_categories": sorted(all_detected),
+            "detected_by_clause_text": {k: v for k, v in sorted(text_evidence.items())},
             "missing_categories": missing_categories,
             "uncertain_clauses": uncertain_clauses,
         }

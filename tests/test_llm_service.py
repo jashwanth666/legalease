@@ -195,3 +195,106 @@ def test_pipeline_nodes_select_groq_when_configured():
         assert llm.provider == "groq"
         assert llm.model_name == "qwen/qwen3.8-27b"
         assert llm.is_available is True
+
+
+def test_ollama_is_selected_without_any_api_key():
+    """LLM_PROVIDER=ollama routes every call to the local model; no key or rate limit involved."""
+    local = Settings(llm_provider="ollama", ollama_model="llama3.2:3b", groq_api_key="", gemini_api_key="")
+    assert local.active_llm_provider == "ollama"
+    with patch("backend.services.llm_service.get_settings", return_value=local):
+        llm = LLMService()
+        assert llm.provider == "ollama"
+        assert llm.model_name == "llama3.2:3b"
+        assert llm.is_available is True
+        assert llm._structured_output_kwargs() == {"method": "json_schema"}
+        model = llm._build_chat_model()
+        assert type(model).__name__ == "ChatOllama"
+        assert model.num_ctx == local.ollama_num_ctx
+
+
+def test_pipeline_nodes_select_ollama_when_configured():
+    from backend.graph.nodes import _resolve_runtime_paths
+
+    local = Settings(llm_provider="ollama", groq_api_key="gsk_should_not_be_used", gemini_api_key="")
+    with patch("backend.graph.nodes.get_settings", return_value=local), patch(
+        "backend.services.llm_service.get_settings", return_value=local
+    ):
+        cfg = _resolve_runtime_paths(
+            {"runtime_config": {"llm_provider": "ollama", "ollama_model": "qwen2.5-coder:7b",
+                                "groq_api_key": local.groq_api_key, "gemini_api_key": ""}}
+        )
+        llm = LLMService(api_key=cfg["api_key"], model_name=cfg["model_name"], provider=cfg["provider"])
+        assert llm.provider == "ollama"
+        assert llm.model_name == "qwen2.5-coder:7b"
+
+
+def test_ollama_connection_refused_has_actionable_message():
+    from backend.services.llm_service import classify_llm_exception
+
+    label, reason = classify_llm_exception(ConnectionError("[WinError 10061] actively refused"), provider="ollama")
+    assert label == "transient_error"
+    assert "ollama serve" in reason.lower()
+
+
+def test_gemini_choice_wins_over_a_configured_groq_key():
+    """LLM_PROVIDER=gemini must not silently use Groq just because GROQ_API_KEY is also set."""
+    from backend.graph.nodes import _resolve_runtime_paths
+
+    both = Settings(llm_provider="gemini", groq_api_key="gsk_test_key", gemini_api_key="gemini-test-key")
+    with patch("backend.graph.nodes.get_settings", return_value=both), patch(
+        "backend.services.llm_service.get_settings", return_value=both
+    ):
+        assert LLMService().provider == "gemini"
+        cfg = _resolve_runtime_paths(
+            {"runtime_config": {"llm_provider": "gemini", "groq_api_key": both.groq_api_key,
+                                "gemini_api_key": both.gemini_api_key, "gemini_model": both.gemini_model}}
+        )
+        llm = LLMService(api_key=cfg["api_key"], model_name=cfg["model_name"], provider=cfg["provider"])
+        assert llm.provider == "gemini"
+        assert llm.model_name == both.gemini_model
+
+
+def test_rate_limit_text_containing_403_is_not_reported_as_bad_credentials():
+    from backend.services.llm_service import classify_llm_exception
+
+    label, _ = classify_llm_exception(Exception("429 RESOURCE_EXHAUSTED. Please retry in 12.4031s."), "gemini")
+    assert label == "rate_limited"
+    assert classify_llm_exception(Exception("403 PERMISSION_DENIED"), "gemini")[0] == "invalid_credentials"
+    assert classify_llm_exception(Exception("request took 12.403s: unknown"), "gemini")[0] != "invalid_credentials"
+
+
+def test_retry_waits_as_long_as_the_provider_asks_and_skips_daily_quota():
+    from backend.services.llm_service import parse_retry_after, _retry_wait, _retry_stop, _is_daily_quota
+
+    assert parse_retry_after("Please retry in 12.4s.") == 12.4
+    assert parse_retry_after("'retryDelay': '37s'") == 37.0
+    assert parse_retry_after("Please try again in 1m2.5s") == 62.5
+    assert parse_retry_after("boom") is None
+    assert _is_daily_quota("quotaId: GenerateRequestsPerDayPerProjectPerModel")
+
+    class _State:
+        def __init__(self, exc, attempt):
+            self.outcome = type("O", (), {"exception": lambda _self: exc})()
+            self.attempt_number = attempt
+
+    limited = LLMInvocationError("rate_limited", "limit", retry_after=20.0)
+    assert _retry_wait(_State(limited, 1)) == 21.0
+    assert not _retry_stop(_State(limited, 1))
+    daily = LLMInvocationError("rate_limited", "limit", retryable=False)
+    assert _retry_stop(_State(daily, 1))
+
+
+def test_cloud_calls_are_paced_and_ollama_is_not():
+    from backend.services.llm_service import reset_llm_pacer
+
+    reset_llm_pacer()
+    paced = Settings(llm_provider="gemini", gemini_api_key="k", llm_requests_per_minute=10, gemini_batch_size=15)
+    with patch("backend.services.llm_service.get_settings", return_value=paced):
+        llm = LLMService()
+        assert llm._pacing_delay() == 0.0
+        assert 5.0 < llm._pacing_delay() <= 6.0
+        assert llm.preferred_batch_size(6) == 15
+        local = LLMService(provider="ollama")
+        assert local._pacing_delay() == 0.0
+        assert local.preferred_batch_size(6) == 6
+    reset_llm_pacer()

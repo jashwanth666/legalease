@@ -23,6 +23,89 @@ def _format_size(num_bytes: int) -> str:
     return f"{num_bytes / (1024 * 1024):.2f} MB"
 
 
+def _dismiss_upload_popup() -> None:
+    st.session_state.pop("upload_success_popup", None)
+
+
+_ANALYSIS_STEPS = [
+    ("shield_alert", "Risk scoring", "Every clause rated and explained"),
+    ("scale", "Template comparison", "Checked against reference clauses"),
+    ("check_square", "Missing clauses", "Standard protections you lack"),
+    ("file_text", "Summary & PDF report", "Cited findings, ready to share"),
+]
+
+
+def _upload_dialog_html(info: dict) -> str:
+    file_type = str(info.get("file_type") or info["filename"].rsplit(".", 1)[-1]).upper()
+    steps = "".join(
+        f"""
+        <div style="display:flex; gap:0.6rem; align-items:flex-start; padding:0.55rem 0.6rem; border-radius:10px; background:#F8FAFC; border:1px solid #EEF2F7;">
+            <div style="width:28px; height:28px; border-radius:8px; background:#EEF2FF; color:#4F46E5; display:flex; align-items:center; justify-content:center; flex-shrink:0; transform:scale(0.85);">{LUCIDE_SVG[icon]}</div>
+            <div style="min-width:0;">
+                <div style="font-size:0.8rem; font-weight:700; color:#111827; line-height:1.2;">{title}</div>
+                <div style="font-size:0.72rem; color:#6B7280; line-height:1.3; margin-top:0.1rem;">{desc}</div>
+            </div>
+        </div>
+        """
+        for icon, title, desc in _ANALYSIS_STEPS
+    )
+    return _clean_html(
+        f"""
+        <div style="text-align:center; margin:-0.25rem 0 1rem 0;">
+            <div style="display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius:999px; background:#ECFDF5; color:#059669; box-shadow:0 0 0 8px #F0FDF8; margin-bottom:0.75rem;">{LUCIDE_SVG['check_circle']}</div>
+            <div style="font-size:1.2rem; font-weight:800; color:#111827; letter-spacing:-0.01em;">Your contract is in the vault</div>
+            <div style="font-size:0.84rem; color:#6B7280; margin-top:0.25rem;">Validated and text extracted. Ready for AI analysis.</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:0.75rem; padding:0.8rem 0.9rem; border:1px solid #E5E7EB; border-radius:12px; background:#FFFFFF; margin-bottom:1rem;">
+            <div style="width:40px; height:40px; border-radius:10px; background:#EEF2FF; color:#4F46E5; display:flex; align-items:center; justify-content:center; flex-shrink:0;">{LUCIDE_SVG['file_text']}</div>
+            <div style="min-width:0; flex:1;">
+                <div style="font-size:0.9rem; font-weight:700; color:#111827; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{html.escape(info['filename'])}">{html.escape(info['filename'])}</div>
+                <div style="font-size:0.74rem; color:#6B7280; margin-top:0.15rem;">{html.escape(info['document_id'])} &bull; {html.escape(info['summary'])}</div>
+            </div>
+            <span style="background:#ECFDF5; color:#047857; border:1px solid #A7F3D0; padding:0.15rem 0.55rem; border-radius:999px; font-size:0.68rem; font-weight:700; flex-shrink:0;">{html.escape(file_type)}</span>
+        </div>
+        <div style="font-size:0.7rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:#6B7280; margin-bottom:0.5rem;">What the analysis covers</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-bottom:0.9rem;">{steps}</div>
+        <div style="display:flex; align-items:center; gap:0.4rem; font-size:0.74rem; color:#6B7280; margin-bottom:0.35rem;">
+            <span style="display:inline-flex; transform:scale(0.7); color:#9CA3AF;">{LUCIDE_SVG['clock']}</span>
+            Usually takes a minute or two. You can follow the progress on this page.
+        </div>
+        """
+    )
+
+
+@st.dialog("Upload complete", width="medium", on_dismiss=_dismiss_upload_popup)
+def _upload_complete_dialog(client: LegalEaseAPIClient, info: dict) -> None:
+    """Popup shown right after an upload: start the AI analysis now, or leave it for later."""
+    st.markdown(_upload_dialog_html(info), unsafe_allow_html=True)
+
+    col_later, col_start = st.columns([1, 1.6])
+    with col_later:
+        later = st.button("Not now", width="stretch", key="dialog_skip_analysis")
+    with col_start:
+        start = st.button(
+            "Start AI Analysis",
+            type="primary",
+            width="stretch",
+            icon=":material/auto_awesome:",
+            key="dialog_start_analysis",
+        )
+
+    if later:
+        _dismiss_upload_popup()
+        st.rerun()
+
+    if start:
+        try:
+            client.analyze_document(info["document_id"])
+        except APIError as exc:
+            st.error(f"Could not start the analysis: {exc.message}")
+            return
+        _dismiss_upload_popup()
+        st.toast(f"Analysis started for {info['filename']}.", icon=":material/rocket_launch:")
+        st.rerun()
+
+
 def render_upload_workflow(client: LegalEaseAPIClient) -> None:
     """Render Stitch 5-step workflow, two-column dropzone + staged document panel, and analysis trigger."""
     max_upload_mb = 30
@@ -52,23 +135,10 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
             f"(`{active_job.get('document_id', '')}`). New uploads are paused until the current file finishes."
         )
 
-    # Show persistent popup + toast confirmation after an upload finishes updating the vault
+    # After an upload finishes, open a popup that offers to start the analysis right away
     popup_info = st.session_state.get("upload_success_popup")
-    if popup_info and not upload_in_progress:
-        st.toast(
-            f"{popup_info['filename']} is updated to vault ({popup_info['document_id']}).",
-            icon=":material/check_circle:",
-        )
-        pop_msg, pop_btn = st.columns([4.5, 1.0])
-        with pop_msg:
-            st.success(
-                f"**{popup_info['filename']}** (`{popup_info['document_id']}`) is updated to the vault "
-                f"— {popup_info['summary']}. You can now upload the next file."
-            )
-        with pop_btn:
-            if st.button("Dismiss", key="dismiss_upload_popup", width="stretch"):
-                st.session_state.pop("upload_success_popup", None)
-                st.rerun()
+    if popup_info and not upload_in_progress and not analysis_in_progress:
+        _upload_complete_dialog(client, popup_info)
 
     last_upload = st.session_state.get("last_upload_response")
     selected_id = st.session_state.get("selected_document_id")
@@ -176,6 +246,7 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
                     "filename": resp["filename"],
                     "document_id": resp["document_id"],
                     "summary": loc_summary,
+                    "file_type": resp["file_type"],
                 }
                 st.session_state["uploader_nonce"] = uploader_nonce + 1
                 st.session_state.pop("sidebar_active_contract", None)
@@ -324,7 +395,7 @@ def render_upload_workflow(client: LegalEaseAPIClient) -> None:
                     try:
                         client.analyze_document(selected_id)
                         import time
-                        max_wait_seconds = 120
+                        max_wait_seconds = 600
                         start_time = time.time()
                         last_logged_stage = None
 

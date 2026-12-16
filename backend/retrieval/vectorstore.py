@@ -182,6 +182,7 @@ class ReferenceVectorStore:
                 _, c_stat_sig = c_key_meta if isinstance(c_key_meta, tuple) else ("", None)
                 if (
                     c_stat_sig == stat_sig
+                    and (c_idx is not None or c_vecs is not None)
                     and c_meta.get("embedding_backend") == current_backend
                     and c_meta.get("embedding_model") == current_model
                     and c_meta.get("embedding_dimension") == current_dim
@@ -218,6 +219,10 @@ class ReferenceVectorStore:
                                     self.index = loaded_index
                             except Exception:
                                 self.index = None
+                        if self.index is None and self.vectors is None:
+                            # Metadata matches but nothing searchable loaded (e.g. only a FAISS file
+                            # exists while FAISS is disabled on this platform): rebuild below.
+                            raise ValueError("No usable vectors on disk")
                         _LOADED_META_CACHE[cache_key] = (
                             (current_hash, stat_sig),
                             dict(self.metadata),

@@ -40,3 +40,19 @@ def create_test_user(
         return user, token
     finally:
         db.close()
+
+
+@pytest.fixture(autouse=True)
+def _offline_llm_provider(monkeypatch):
+    """Keep the suite offline: the app defaults to a local Ollama model, tests must never call it.
+
+    "auto" picks Groq/Gemini only when a key is set, and tests blank those keys.
+    """
+    from backend.config import get_settings
+
+    monkeypatch.setenv("LLM_PROVIDER", "auto")
+    monkeypatch.setenv("LLM_REQUESTS_PER_MINUTE", "0")
+    monkeypatch.setenv("LLM_RATE_LIMIT_RETRIES", "2")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()

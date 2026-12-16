@@ -1,5 +1,6 @@
 """ReportLab PDF report generation service for LegalEase."""
 
+import re
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
@@ -117,13 +118,13 @@ def _safe(value: Any) -> str:
     return escape(str(value or "")).replace("\n", "<br/>")
 
 
-def _format_loc(item: dict[str, Any]) -> str:
+def _format_loc(item: dict[str, Any], short: bool = False) -> str:
     if not isinstance(item, dict):
         return "Unknown"
     if item.get("location_type") == "docx_paragraph" or item.get("page_number") is None:
         pidx = item.get("paragraph_index")
         sec = item.get("section_title")
-        if pidx and sec:
+        if pidx and sec and not short:
             return f"Para {pidx} (§ {sec[:20]})"
         return f"Para {pidx}" if pidx else "DOCX"
     start = item.get("page_number")
@@ -131,6 +132,57 @@ def _format_loc(item: dict[str, Any]) -> str:
     if end and end != start:
         return f"p.{start}-{end}"
     return f"Page {start}"
+
+
+_MD_BOLD = re.compile(r"\*\*(.+?)\*\*")
+_MD_ITALIC = re.compile(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])")
+_MD_CODE = re.compile(r"`([^`]+)`")
+_MD_BULLET = re.compile(r"^(\s*)[*\-\u2022]\s+(.*)$")
+_MD_NUMBERED = re.compile(r"^(\s*)(\d+)[.)]\s+(.*)$")
+_MD_HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+
+
+def _md_inline(text: str) -> str:
+    """Escape text for ReportLab, then turn **bold**, *italic* and `code` into markup."""
+    out = escape(text)
+    out = _MD_BOLD.sub(r"<b>\1</b>", out)
+    out = _MD_ITALIC.sub(r"<i>\1</i>", out)
+    out = _MD_CODE.sub(r"\1", out)
+    return out
+
+
+def _markdown_to_flowables(text: str, body_style, heading_style) -> list[Any]:
+    """Render the LLM's markdown summary (headings, bullets, numbered lists, emphasis) as PDF flowables."""
+    bullet_style = ParagraphStyle("LegalBullet", parent=body_style, leftIndent=14, bulletIndent=4, spaceAfter=3)
+    nested_style = ParagraphStyle("LegalBulletNested", parent=bullet_style, leftIndent=28, bulletIndent=18)
+    flowables: list[Any] = []
+    paragraph_lines: list[str] = []
+
+    def flush() -> None:
+        if paragraph_lines:
+            flowables.append(Paragraph("<br/>".join(_md_inline(l) for l in paragraph_lines), body_style))
+            paragraph_lines.clear()
+
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        stripped = line.strip()
+        if not stripped or stripped in {"*", "-", "---", "***"}:
+            flush()
+            continue
+        if m := _MD_HEADING.match(stripped):
+            flush()
+            flowables.append(Paragraph(_md_inline(m.group(2).strip("* ")), heading_style))
+        elif m := _MD_BULLET.match(line):
+            flush()
+            style = nested_style if len(m.group(1).expandtabs(4)) >= 2 else bullet_style
+            flowables.append(Paragraph(_md_inline(m.group(2)), style, bulletText="\u2022"))
+        elif m := _MD_NUMBERED.match(line):
+            flush()
+            flowables.append(Paragraph(_md_inline(m.group(3)), bullet_style, bulletText=f"{m.group(2)}."))
+        else:
+            paragraph_lines.append(stripped)
+    flush()
+    return flowables
 
 
 def _draw_header_footer(canvas, doc, document_id: str) -> None:
@@ -271,7 +323,13 @@ def generate_analysis_pdf(
         else str(document_meta.get("page_count", 0))
     )
     mode_val = str(document_meta.get("analysis_mode", "deterministic_fallback"))
-    gemini_stat = str(document_meta.get("gemini_status") or "missing_key")
+    llm_stat = str(document_meta.get("gemini_status") or "missing_key")
+    fallback_parts: list[str] = []
+    for part in str(document_meta.get("fallback_reason") or "").split(";"):
+        part = part.strip().rstrip(".")
+        if part and part not in fallback_parts:
+            fallback_parts.append(part)
+    fallback_text = "; ".join(fallback_parts) + "." if fallback_parts else "None"
     details_rows = [
         ["Document ID", str(doc_id), "Filename", str(document_meta.get("filename", ""))],
         [
@@ -284,14 +342,20 @@ def generate_analysis_pdf(
             "Contract Type",
             str(document_meta.get("detected_contract_type") or missing_clauses.get("contract_type", "General")),
             "Analysis Mode",
-            f"{mode_val} (Gemini: {gemini_stat})",
+            f"{mode_val} (LLM status: {llm_stat})",
         ],
         [
             "Embeddings",
             str(document_meta.get("embedding_backend") or "deterministic_hash"),
             "Fallback Reason",
-            str(document_meta.get("fallback_reason") or "None"),
+            fallback_text,
         ],
+    ]
+    detail_cell_style = ParagraphStyle("LegalDetailCell", parent=styles["BodyText"], fontName=BODY_FONT, fontSize=8.2, leading=10.5)
+    detail_label_style = ParagraphStyle("LegalDetailLabel", parent=detail_cell_style, fontName=BOLD_FONT)
+    details_rows = [
+        [Paragraph(_safe(cell), detail_label_style if col % 2 == 0 else detail_cell_style) for col, cell in enumerate(row)]
+        for row in details_rows
     ]
     details_table = Table(details_rows, colWidths=[1.2 * inch, 2.2 * inch, 1.2 * inch, 2.4 * inch])
     details_table.setStyle(
@@ -413,10 +477,7 @@ def generate_analysis_pdf(
 
     # 5. Executive Summary
     story.append(Paragraph("3. Executive Summary", section_style))
-    for block in executive_summary.split("\n\n"):
-        cleaned = block.strip().replace("### ", "").replace("**", "")
-        if cleaned:
-            story.append(Paragraph(_safe(cleaned), body_style))
+    story.extend(_markdown_to_flowables(executive_summary, body_style, sub_section_style))
 
     # 6. Extracted Clause Details
     story.append(PageBreak())
@@ -427,7 +488,7 @@ def generate_analysis_pdf(
         clause_rows.append(
             [
                 Paragraph(_safe(cl.get("clause_id")), small_style),
-                Paragraph(_safe(_format_loc(cl)), small_style),
+                Paragraph(_safe(_format_loc(cl, short=True)), small_style),
                 Paragraph(_safe(cl.get("category")), small_style),
                 Paragraph(f"<b>{_safe(cl.get('title'))}</b><br/>{_safe(desc)}", small_style),
             ]
