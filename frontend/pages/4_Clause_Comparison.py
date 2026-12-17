@@ -3,6 +3,7 @@
 import html
 import streamlit as st
 
+from frontend.components.analysis_gate import render_analysis_gate
 from frontend.components.clause_viewer import render_side_by_side_comparison
 from frontend.components.risk_cards import clean_html
 from frontend.components.sidebar import (
@@ -32,10 +33,7 @@ if not selected_id:
 try:
     compare_data = client.get_comparisons(selected_id)
 except APIError as exc:
-    st.warning(f"Comparison data unavailable: {exc.message}")
-    if st.button("Go to Document Analysis to Run Pipeline", type="primary"):
-        st.switch_page("pages/Document_Analysis.py")
-    st.stop()
+    render_analysis_gate(client, selected_id, "Clause Comparison", "scale", exc)
 
 # Stitch Illustrative Reference Notice Banner
 st.markdown(

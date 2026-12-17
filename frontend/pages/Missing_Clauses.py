@@ -4,6 +4,7 @@ import html
 import pandas as pd
 import streamlit as st
 
+from frontend.components.analysis_gate import render_analysis_gate
 from frontend.components.risk_cards import clean_html, render_kpi_card
 from frontend.components.sidebar import (
     get_api_client,
@@ -51,10 +52,7 @@ if not selected_id:
 try:
     analysis = client.get_analysis(selected_id)
 except APIError as exc:
-    st.warning(f"Analysis data not yet available: {exc.message}")
-    if st.button("Go to Document Analysis to Run Pipeline", type="primary"):
-        st.switch_page("pages/Document_Analysis.py")
-    st.stop()
+    render_analysis_gate(client, selected_id, "Missing Clauses", "file_text", exc)
 
 missing = analysis.get("missing_clauses") or {}
 contract_type = missing.get("contract_type") or analysis.get("detected_contract_type") or "General"

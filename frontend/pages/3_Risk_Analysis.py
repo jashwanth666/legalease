@@ -3,6 +3,7 @@
 import html
 import streamlit as st
 
+from frontend.components.analysis_gate import render_analysis_gate
 from frontend.components.risk_cards import (
     RISK_COLORS,
     clean_html,
@@ -40,10 +41,7 @@ if not selected_id:
 try:
     analysis = client.get_analysis(selected_id)
 except APIError as exc:
-    st.warning(f"Analysis data not yet available for {selected_id}: {exc.message}")
-    if st.button("Go to Document Analysis to Run Pipeline", type="primary"):
-        st.switch_page("pages/Document_Analysis.py")
-    st.stop()
+    render_analysis_gate(client, selected_id, "Risk Assessment", "shield_check", exc)
 
 dist = analysis.get("risk_distribution", {})
 overall_score = float(analysis.get("overall_risk_score") or 0.0)
