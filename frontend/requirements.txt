@@ -1,0 +1,6 @@
+# Frontend-only dependencies (the Docker image installs just these).
+# The UI uses st.html(unsafe_allow_javascript), st.iframe and st.dialog(on_dismiss), which need a recent Streamlit.
+streamlit>=1.65.0
+httpx>=0.27.0
+requests>=2.32.0
+pandas>=2.2.0

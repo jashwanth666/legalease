@@ -11,7 +11,7 @@ LegalEase helps startups, entrepreneurs, and small businesses screen contracts b
 - **Frontend:** Streamlit (7-page SaaS UI with custom navy/white/blue CSS)
 - **Backend:** Python, FastAPI, Uvicorn
 - **Authentication & Security:** Argon2id password hashing, RFC 7519 HS256 JWT, HttpOnly secure cookies, CSRF-hardened headers/cookies, role-based access control (`admin`, `legal_reviewer`, `employee`), pluggable distributed sliding-window rate limiting (Redis-backed with thread-safe in-memory dev fallback), and tenant-isolated workspaces
-- **Generative AI:** Groq (`langchain-openai` OpenAI-compatible endpoint, default `qwen/qwen3.8-27b`) and Google Gemini (`google-genai`, `langchain-google-genai`) with Pydantic structured outputs and explicit deterministic fallback when no LLM API key is configured or provider calls fail
+- **Generative AI:** Google Gemini (`google-genai`, `langchain-google-genai`), Groq (`langchain-openai` OpenAI-compatible endpoint) or a local Ollama model (`langchain-ollama`), chosen with `LLM_PROVIDER`, with Pydantic structured outputs and explicit deterministic fallback when no provider is configured or calls fail
 - **Agentic Orchestration:** LangGraph (`StateGraph` with parallel fan-out for Risk Assessment, RAG Comparison, and Missing Clause Detection, followed by Evidence Verification)
 - **RAG & Embeddings:** FAISS + Sentence Transformers (`all-MiniLM-L6-v2` with offline deterministic fallback) + LangChain `BaseRetriever`
 - **Document Processing:** PyMuPDF (`pymupdf`) for PDFs, `python-docx` for Word files
@@ -54,20 +54,32 @@ python -c "import secrets; print('ADMIN_BOOTSTRAP_SECRET=' + secrets.token_hex(3
 
 Configure `.env`:
 ```env
-# Primary LLM provider (if GROQ_API_KEY is set, Groq takes precedence)
+# auto (default) | gemini | groq | ollama
+LLM_PROVIDER=gemini
+
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-3.5-flash-lite
+
 GROQ_API_KEY=your_groq_api_key_here
 GROQ_MODEL=qwen/qwen3.8-27b
 
-# Fallback LLM provider (used when GROQ_API_KEY is omitted)
-GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
+# Local model (LLM_PROVIDER=ollama): run `ollama pull llama3.2:3b` first
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=llama3.2:3b
+
+# Cloud providers: calls per minute, retries for rate limits, clauses per Gemini call
+LLM_REQUESTS_PER_MINUTE=10
+LLM_RATE_LIMIT_RETRIES=5
+GEMINI_BATCH_SIZE=15
 
 MAX_UPLOAD_SIZE_MB=30
 JWT_SECRET_KEY=your_generated_jwt_secret_here
 ADMIN_BOOTSTRAP_SECRET=your_generated_bootstrap_secret_here
 ENVIRONMENT=development
 ```
-**Provider Selection & Fallback:** If `GROQ_API_KEY` is configured, LegalEase routes LLM calls through Groq. Otherwise, if `GEMINI_API_KEY` is configured, it uses Google Gemini. If neither key is set—or if a live provider request fails—LegalEase runs in deterministic screening fallback mode and explicitly marks fallback outputs without ever labeling them as AI analysis.
+**Provider Selection & Fallback:** `LLM_PROVIDER` picks the provider. `gemini`, `groq` and `ollama` use exactly that provider. `auto` (the default) uses Groq if a Groq key is set, otherwise Gemini if a Gemini key is set. If no provider is available, or a call keeps failing, LegalEase falls back to keyword screening for the affected clauses and marks those results, never labelling them as AI analysis.
+
+**Rate limits & speed:** Calls to Gemini and Groq are spaced out (`LLM_REQUESTS_PER_MINUTE`), rate-limited calls wait as long as the provider asks, and Gemini receives `GEMINI_BATCH_SIZE` clauses per call. A 20-page contract takes about 2 to 4 minutes on Gemini. A local Ollama model on a laptop can take 30 minutes or more for the same contract, so use it for small documents only. If you still see rate-limit fallbacks, lower `LLM_REQUESTS_PER_MINUTE`.
 
 ### 3. Initialize the System Administrator
 Before users can create accounts, initialize the primary system administrator:
@@ -112,6 +124,16 @@ python run.py
   - **Production:** `REDIS_URL` is mandatory by default to ensure uniform rate limiting across multiple backend instances. To opt out for single-instance setups, set `ALLOW_INMEMORY_RATE_LIMITER_IN_PRODUCTION=true`.
   - **Development:** Thread-safe in-memory sliding window fallback is used automatically when `REDIS_URL` is omitted.
 - **CSRF Protection:** State-changing requests using cookie authentication require signed double-submit CSRF tokens and validated `Origin`/`Referer` headers. Direct API clients using `Authorization: Bearer <token>` bypass browser CSRF checks automatically.
+
+### Docker
+```bash
+cp .env.example .env     # then fill in your keys and secrets
+docker compose up --build
+```
+- Frontend: `http://localhost:8501`, API docs: `http://localhost:8000/docs`.
+- `.env` is read at run time and is never copied into the images.
+- The frontend waits until the backend `/health` check passes.
+- To use a local Ollama model from Docker, set `LLM_PROVIDER=ollama`. The compose file points `OLLAMA_BASE_URL` at `host.docker.internal`, and Ollama must be running on your PC.
 
 ### Automated CI / CD
 The repository includes a GitHub Actions workflow (`.github/workflows/ci.yml`) providing automated test runs with a live Redis Alpine service container on every push and pull request.

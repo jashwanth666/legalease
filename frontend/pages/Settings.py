@@ -166,7 +166,7 @@ with b1_r:
                             <div style="width:32px; height:32px; border-radius:8px; background:#CCFBF1; color:#0D9488; font-size:0.72rem; font-weight:800; display:flex; align-items:center; justify-content:center;">GM</div>
                             <div>
                                 <div style="font-size:0.84rem; font-weight:700; color:#111827;">Google Gemini (Secondary)</div>
-                                <div style="font-size:0.72rem; color:#6B7280;"><code>gemini-3.5-flash-lite</code></div>
+                                <div style="font-size:0.72rem; color:#6B7280;"><code>{html.escape(_active_llm if 'gemini' in _active_llm.lower() else 'Gemini API')}</code></div>
                             </div>
                         </div>
                         <span style="font-size:0.72rem; font-weight:700; background:{_gem_bg}; color:{_gem_fg}; padding:0.2rem 0.6rem; border-radius:999px;">{_gem_badge}</span>

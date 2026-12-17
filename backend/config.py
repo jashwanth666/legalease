@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     groq_model: str = "qwen/qwen3.8-27b"
     # Which LLM the pipeline uses: "ollama" (local, no API key or rate limits), "groq", "gemini",
     # or "auto" (Groq if a key is set, else Gemini, else deterministic rules only).
-    llm_provider: str = "ollama"
+    llm_provider: str = "auto"
     # Cloud providers (Groq/Gemini): pace calls to stay under the plan's quota (0 = no pacing),
     # retry rate-limited calls, and send Gemini more clauses per call so fewer calls are needed.
     llm_requests_per_minute: int = 10
